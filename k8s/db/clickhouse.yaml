@@ -1,0 +1,50 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: dv-askhat-akylbek-9523-clickhouse
+  labels: {app: dv-askhat-akylbek-9523-clickhouse}
+spec:
+  selector: {app: dv-askhat-akylbek-9523-clickhouse}
+  ports: [{name: http, port: 8123}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: dv-askhat-akylbek-9523-clickhouse
+spec:
+  serviceName: dv-askhat-akylbek-9523-clickhouse
+  replicas: 1
+  selector:
+    matchLabels: {app: dv-askhat-akylbek-9523-clickhouse}
+  template:
+    metadata:
+      labels: {app: dv-askhat-akylbek-9523-clickhouse}
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector: {role: db}
+      securityContext: {seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: clickhouse
+          image: clickhouse/clickhouse-server:25.3
+          ports: [{name: http, containerPort: 8123}]
+          env:
+            - {name: CLICKHOUSE_DB, value: campus}
+            - {name: CLICKHOUSE_USER, value: analytics}
+            - {name: CLICKHOUSE_PASSWORD, valueFrom: {secretKeyRef: {name: db-secrets, key: CLICKHOUSE_PASSWORD}}}
+            - {name: CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT, value: "1"}
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/clickhouse}
+          resources:
+            requests: {cpu: 100m, memory: 512Mi}
+            limits: {cpu: "1", memory: 1536Mi}
+          readinessProbe:
+            httpGet: {path: /ping, port: http}
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: local-path
+        resources: {requests: {storage: 3Gi}}

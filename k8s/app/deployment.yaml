@@ -1,0 +1,74 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dv-askhat-akylbek-9523-app
+  labels: {app: dv-askhat-akylbek-9523-app}
+spec:
+  replicas: 2
+  revisionHistoryLimit: 10
+  selector:
+    matchLabels: {app: dv-askhat-akylbek-9523-app}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}   # zero-downtime rollouts
+  template:
+    metadata:
+      labels: {app: dv-askhat-akylbek-9523-app}
+    spec:
+      automountServiceAccountToken: false
+      imagePullSecrets: [{name: registry-pull}]
+      terminationGracePeriodSeconds: 30
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: {app: dv-askhat-akylbek-9523-app}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: app
+          image: campus-app
+          ports: [{name: http, containerPort: 8000}]
+          envFrom: [{configMapRef: {name: dv-askhat-akylbek-9523-app-config}}]
+          env:
+            - {name: APP_VERSION, value: "IMAGE_TAG"}
+            - {name: GIT_SHA, value: "GIT_SHA_VALUE"}
+          volumeMounts:
+            - {name: app-secrets, mountPath: /secrets/app, readOnly: true}
+            - {name: db-secrets, mountPath: /secrets/db, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+            - {name: data, mountPath: /app/data}
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 384Mi}
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 2
+          lifecycle:
+            preStop:
+              exec: {command: ["python", "-c", "import time; time.sleep(5)"]}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+      volumes:
+        - name: app-secrets
+          secret: {secretName: app-secrets, items: [{key: SECRET_KEY, path: SECRET_KEY}, {key: CLICKHOUSE_URL, path: CLICKHOUSE_URL}]}
+        - name: db-secrets
+          secret: {secretName: db-secrets, items: [{key: APP_RW_PASSWORD, path: APP_RW_PASSWORD}]}
+        - name: tmp
+          emptyDir: {}
+        - name: data
+          emptyDir: {}
