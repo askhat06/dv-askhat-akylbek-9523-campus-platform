@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Student | Askhat Akylbek, ⏳ student ID |
+| Student | Askhat Akylbek, S23068429 |
 | Repository | https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform |
 | Final commit / tag | `final` → ⏳ SHA |
 | Track | GCP (own project `dv-askhat-akylbek-9523`, us-central1) |
@@ -67,7 +67,7 @@ Only the k3s server has a public IP, and only ports 80/443 are open to the world
 
 ## 3. Git workflow
 
-* Branch protection: ⏳ ruleset on `main` (PR required, required status checks, no force push, no deletion). Screenshot pending.
+* Branch protection: ruleset "Protect Main" on `refs/heads/main`, active, no bypass actors: PR required (0 approvals, solo author), force push blocked (`non_fast_forward`), deletion blocked. ⏳ required status checks after the CI gates PR.
 * PRs: ⏳ [closed PRs](https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/pulls?q=is%3Apr+is%3Aclosed): one issue and one PR per feature, conventional commit titles, squash merge.
 * Releases: ⏳ v0.1.0, v0.2.0, v1.0.0, plus [`CHANGELOG.md`](../CHANGELOG.md).
 * gitleaks on full history: the `secrets (gitleaks, full history)` job in [`ci.yml`](../.github/workflows/ci.yml) is green. A local run gives `no leaks found`. ⏳ link to run.
