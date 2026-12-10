@@ -57,6 +57,14 @@ flowchart LR
 
 Only the k3s server has a public IP, and only ports 80/443 are open to the world. The Kubernetes API (6443) is open to my IP only, and SSH works only through IAP. The databases run on the agent VM in the private subnet. That VM has no external IP and reaches the internet only through Cloud NAT. Both VMs use one service account through the metadata server, so no keys exist anywhere. CI also has no keys, because it authenticates with Workload Identity Federation. Secrets live in Secret Manager, backups go to GCS, and logs go to Cloud Logging. Monitoring (kube-prometheus-stack) runs inside the cluster.
 
+![The app at http://34.170.168.123 serving v1.0.0](screenshots/app-home.png)
+*The app at http://34.170.168.123 serving v1.0.0*
+
+
+![OpenAPI docs of the Travel grants API](screenshots/app-docs.png)
+*OpenAPI docs of the Travel grants API*
+
+
 ## 2. Linux operations
 
 * Scripts: [`ops/backup.sh`](../ops/backup.sh), [`ops/restore.sh`](../ops/restore.sh), [`ops/healthcheck.sh`](../ops/healthcheck.sh), [`ops/deploy.sh`](../ops/deploy.sh), [`ops/rotate-db-password.sh`](../ops/rotate-db-password.sh), [`ops/node/sync-secrets.sh`](../ops/node/sync-secrets.sh). All pass shellcheck in CI and use `set -euo pipefail`.
@@ -69,7 +77,15 @@ Only the k3s server has a public IP, and only ports 80/443 are open to the world
 
 * Branch protection: ruleset "Protect Main" on `refs/heads/main`, active, no bypass actors: PR required (0 approvals, solo author), force push blocked (`non_fast_forward`), deletion blocked, and 6 required status checks (lint-test, gitleaks, pip-audit, IaC, image + Trivy, password policy). The ruleset JSON from the API is in E/21.
 * PRs: [12 merged PRs](https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/pulls?q=is%3Apr+is%3Amerged) (#2 to #24, list in E/21), each closing an issue, with conventional commit titles, merged through the UI after the required checks passed.
+
+![Merged pull requests](screenshots/gh-prs-merged.png)
+*Merged pull requests*
+
 * Releases: [https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/releases](https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/releases) v0.1.0, v0.2.0, v1.0.0, plus [`CHANGELOG.md`](../CHANGELOG.md). Each tag is also an image tag in Artifact Registry.
+
+![GitHub Releases v0.1.0, v0.2.0, v1.0.0](screenshots/gh-releases.png)
+*GitHub Releases v0.1.0, v0.2.0, v1.0.0*
+
 * gitleaks on full history: the `secrets (gitleaks, full history)` job in [`ci.yml`](../.github/workflows/ci.yml) is green. A local run gives `no leaks found`. Example run on main: [https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/actions/runs/48550118015](https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/actions/runs/48550118015).
 
 ## 4. Cloud & network
@@ -102,6 +118,10 @@ Only the k3s server has a public IP, and only ports 80/443 are open to the world
 * Node failure drill: drained the server node under load. The first try lost 14 of 169 requests because Traefik had one replica. After the fix (2 Traefik replicas, a PDB, anti-affinity in [`traefik-config.yaml`](../k8s/platform/traefik-config.yaml)) the result was `requests ok=277 failed=0` (E/09).
 * Rolling update with zero errors: two CD deploys in a row (129a101, then df9ae52) under `ops/load.sh` with 3 clients for 420 s gave `requests ok=963 failed=0` (E/18). The Deployment uses `maxUnavailable: 0` and readiness probes. Rollback: see section 12.
 
+![CD run on main: build, push, deploy through IAP SSH](screenshots/gh-cd-run.png)
+*CD run on main: build, push, deploy through IAP SSH*
+
+
 ## 7. Database: roles, policy, backups
 
 * Engine: PostgreSQL 18.1, a self-hosted StatefulSet pinned to the private agent node with a local-path PV of 3 Gi.
@@ -130,14 +150,42 @@ Only the k3s server has a public IP, and only ports 80/443 are open to the world
 | Password policy | the built image is started with the variant policy and `/api/admin/check-password` must reject 12 chars and accept 13 without a symbol | `.github/workflows/ci.yml` | yes |
 
 * A PR blocked by a gate and its fix: [https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/pull/22](https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/pull/22). `requests==2.31.0` led pip-audit to report `Found 3 known vulnerabilities` (PYSEC-2026-1872, -1873, -2275), and the PR showed `mergeStateStatus=BLOCKED`. The fix upgraded to 2.34.2: all 6 checks pass and the status is `CLEAN` (E/19).
+
+![PR #22 run: pip-audit failed, so the required check blocked the merge](screenshots/gh-pr22-blocked-run.png)
+*PR #22 run: pip-audit failed, so the required check blocked the merge*
+
+
+![PR #22 after the fix: all checks green, merged](screenshots/gh-pr22.png)
+*PR #22 after the fix: all checks green, merged*
+
 * Accepted exceptions ([`.trivyignore.yaml`](../.trivyignore.yaml), each with a reason): GCP-0031 (the server needs a public IP, since it is the ingress); KSV-0109 (ConfigMap key names look like secrets, but values are file paths); KSV-0014 (Postgres and ClickHouse need a writable root filesystem); KSV-0118 (the default security context on DB images).
 
 ## 10. Monitoring
 
 * Prometheus targets: all `up`. That covers the app (2), postgres-exporter, kube-state-metrics, node-exporter (2), kubelet, apiserver, coredns, Grafana and Alertmanager (E/16).
-* Grafana dashboard JSON: [`k8s/monitoring/dashboards/travel-grants.json`](../k8s/monitoring/dashboards/travel-grants.json) (RPS, 5xx %, p95, pods, CPU, Postgres, ClickHouse events). ⏳ screenshot.
+
+![Prometheus target health: everything up](screenshots/prometheus-targets.png)
+*Prometheus target health: everything up*
+
+* Grafana dashboard JSON: [`k8s/monitoring/dashboards/travel-grants.json`](../k8s/monitoring/dashboards/travel-grants.json) (RPS, 5xx %, p95, pods, CPU, Postgres, ClickHouse events).
+
+![Grafana dashboard "Travel grants" (healthy)](screenshots/grafana-dashboard.png)
+*Grafana dashboard "Travel grants" (healthy)*
+
 * Alert rules: HighErrorRate > 1%, HighLatencyP95 > 700 ms, PostgresDown, AppNotEnoughReplicas, AppPodRestarting ([`alerts.yaml`](../k8s/monitoring/alerts.yaml); E/16).
-* Alert fired on purpose: I scaled Postgres to 0 at 12:35:33 UTC under traffic. Three alerts fired: PostgresDown, then HighErrorRate (`5xx error rate is 47.75% (> 1%)`), then AppNotEnoughReplicas, all active in Alertmanager. After Postgres was scaled back, they resolved (E/11).
+
+![Custom rule group during the drill: HighErrorRate, PostgresDown, AppNotEnoughReplicas firing](screenshots/prometheus-alerts.png)
+*Custom rule group during the drill: HighErrorRate, PostgresDown, AppNotEnoughReplicas firing*
+
+* Alert fired on purpose: I scaled Postgres to 0 at 12:35:33 UTC under traffic (repeated at 15:25 UTC for the screenshots). Three alerts fired: PostgresDown, then HighErrorRate (`5xx error rate is 47.75% (> 1%)`), then AppNotEnoughReplicas, all active in Alertmanager. After Postgres was scaled back, they resolved (E/11).
+
+![Grafana alert list: three alerts firing while PostgreSQL was stopped](screenshots/grafana-alert-firing.png)
+*Grafana alert list: three alerts firing while PostgreSQL was stopped*
+
+
+![The dashboard during the drill: pg_up 0, 0 replicas available, 5xx rate up](screenshots/grafana-dashboard-incident.png)
+*The dashboard during the drill: pg_up 0, 0 replicas available, 5xx rate up*
+
 
 ## 11. Logging
 
@@ -148,7 +196,19 @@ Only the k3s server has a public IP, and only ports 80/443 are open to the world
 
 * Workflows: [`ci.yml`](../.github/workflows/ci.yml) (PR and main gates), [`cd.yml`](../.github/workflows/cd.yml) (main: build `sha-…`, push, deploy to staging), [`release.yml`](../.github/workflows/release.yml) (tag `v*`: build `vX.Y.Z`, then a `prod` environment that needs my approval, then deploy and a GitHub Release), [`rollback.yml`](../.github/workflows/rollback.yml).
 * A PR run: [https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/actions/runs/48552882593](https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/actions/runs/48552882593). A main deploy run: [https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/actions/runs/48553165943](https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/actions/runs/48553165943). A tag release run approved by askhat06 for `prod`: [https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/actions/runs/48554342103](https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/actions/runs/48554342103) (v0.1.0), after which `/info` showed `version: v0.1.0, git_sha: 896918b`. v1.0.0: [https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/actions/runs/48570025987](https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/actions/runs/48570025987), which brought prod back to `v1.0.0 / 592e4e9` after the rollback (E/20).
+
+![Actions: CI on PRs and main, CD, releases, rollback](screenshots/gh-actions.png)
+*Actions: CI on PRs and main, CD, releases, rollback*
+
+
+![Release v1.0.0: publish, then deploy-prod approved by askhat06](screenshots/gh-release-run-approval.png)
+*Release v1.0.0: publish, then deploy-prod approved by askhat06*
+
 * Rollback: [https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/actions/runs/48559834706](https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/actions/runs/48559834706), `rollback.yml` with `tag=v0.1.0`, approved for `prod`. `/info` went from `v0.2.0 / df9ae52` to `v0.1.0 / 896918b`, and the load during it gave `requests ok=1375 failed=0` (E/20). v0.2.0 release run: [https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/actions/runs/48556756367](https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/actions/runs/48556756367).
+
+![rollback.yml run with tag=v0.1.0, approved for prod](screenshots/gh-rollback-run.png)
+*rollback.yml run with tag=v0.1.0, approved for prod*
+
 * Cloud auth from CI: Workload Identity Federation (OIDC). The pool `dv-askhat-9523-github` only accepts tokens from the repository `askhat06/dv-askhat-akylbek-9523-campus-platform` and impersonates `dv-askhat-9523-ci@…`, which can push to the registry and SSH through IAP. No JSON keys exist.
 
 ## 13. Infrastructure as code
