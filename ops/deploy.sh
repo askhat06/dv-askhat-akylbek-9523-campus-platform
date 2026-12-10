@@ -20,7 +20,11 @@ src="${SRC_DIR:-/opt/platform}"
 if [[ -n "${SRC_DIR:-}" ]]; then
   sha="local"   # manual run from an uploaded copy (bootstrap/testing only)
 else
-  [[ -d "$src/.git" ]] || git clone -q "$repo_url" "$src"
+  command -v git >/dev/null || { apt-get update -qq && apt-get install -y -qq git; }
+  if [[ ! -d "$src/.git" ]]; then
+    [[ -e "$src" ]] && mv "$src" "$src.bootstrap.$(date +%s)"   # copy uploaded by hand before CI existed
+    git clone -q "$repo_url" "$src"
+  fi
   git -C "$src" remote set-url origin "$repo_url"
   git -C "$src" fetch -q --tags origin "$ref"
   git -C "$src" checkout -q --force FETCH_HEAD

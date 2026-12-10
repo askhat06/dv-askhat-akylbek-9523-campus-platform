@@ -5,7 +5,7 @@ set -euo pipefail
 exec > >(tee -a /var/log/bootstrap.log) 2>&1
 echo "== bootstrap ${prefix} server $(date -u)"
 
-command -v jq >/dev/null || { apt-get update -qq && apt-get install -y -qq jq git curl; }
+{ command -v jq && command -v git; } >/dev/null || { apt-get update -qq && apt-get install -y -qq jq git curl; }
 
 if ! systemctl is-active --quiet k3s; then
   K3S_TOKEN=$(gcloud secrets versions access latest --secret='${token_secret}' --project='${project_id}')
