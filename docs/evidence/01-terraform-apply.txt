@@ -1,0 +1,42 @@
+google_compute_subnetwork.private: Still creating... [00m10s elapsed]
+google_compute_firewall.iap_ssh: Creation complete after 12s [id=projects/dv-askhat-akylbek-9523/global/firewalls/dv-askhat-akylbek-9523-allow-iap-ssh]
+google_compute_firewall.cluster_internal: Creation complete after 12s [id=projects/dv-askhat-akylbek-9523/global/firewalls/dv-askhat-akylbek-9523-allow-cluster]
+google_compute_router.router: Creation complete after 12s [id=projects/dv-askhat-akylbek-9523/regions/us-central1/routers/dv-askhat-akylbek-9523-router]
+google_artifact_registry_repository_iam_member.node_pull: Creation complete after 16s [id=projects/dv-askhat-akylbek-9523/locations/us-central1/repositories/dv-askhat-akylbek-9523/roles/artifactregistry.reader/serviceAccount:dv-askhat-9523-node@dv-askhat-akylbek-9523.iam.gserviceaccount.com]
+google_compute_firewall.ingress_web: Creation complete after 12s [id=projects/dv-askhat-akylbek-9523/global/firewalls/dv-askhat-akylbek-9523-allow-web]
+google_compute_subnetwork.private: Creation complete after 12s [id=projects/dv-askhat-akylbek-9523/regions/us-central1/subnetworks/dv-askhat-akylbek-9523-private]
+google_compute_router_nat.nat: Creating...
+google_compute_subnetwork.public: Creation complete after 14s [id=projects/dv-askhat-akylbek-9523/regions/us-central1/subnetworks/dv-askhat-akylbek-9523-public]
+google_compute_instance.server: Creating...
+google_compute_router_nat.nat: Still creating... [00m10s elapsed]
+google_compute_instance.server: Still creating... [00m10s elapsed]
+google_compute_router_nat.nat: Creation complete after 12s [id=dv-askhat-akylbek-9523/us-central1/dv-askhat-akylbek-9523-router/dv-askhat-akylbek-9523-nat]
+google_compute_instance.server: Still creating... [00m20s elapsed]
+google_compute_instance.server: Creation complete after 29s [id=projects/dv-askhat-akylbek-9523/zones/us-central1-a/instances/dv-askhat-akylbek-9523-k3s-server]
+google_compute_instance.agent: Creating...
+google_compute_instance.agent: Still creating... [00m10s elapsed]
+google_compute_instance.agent: Still creating... [00m20s elapsed]
+google_compute_instance.agent: Creation complete after 20s [id=projects/dv-askhat-akylbek-9523/zones/us-central1-a/instances/dv-askhat-akylbek-9523-k3s-agent]
+
+Apply complete! Resources: 58 added, 0 changed, 0 destroyed.
+
+Outputs:
+
+agent_private_ip = "10.95.2.2"
+backup_bucket = "dv-askhat-akylbek-9523-backups"
+ci_service_account = "dv-askhat-9523-ci@dv-askhat-akylbek-9523.iam.gserviceaccount.com"
+files_bucket = "dv-askhat-akylbek-9523-files"
+log_bucket = "projects/dv-askhat-akylbek-9523/locations/global/buckets/dv-askhat-akylbek-9523-k8s"
+node_service_account = "dv-askhat-9523-node@dv-askhat-akylbek-9523.iam.gserviceaccount.com"
+registry = "us-central1-docker.pkg.dev/dv-askhat-akylbek-9523/dv-askhat-akylbek-9523"
+server_private_ip = "10.95.1.2"
+server_public_ip = "34.170.168.123"
+vpc = {
+  "name" = "dv-askhat-akylbek-9523-vpc"
+  "private_subnet" = "10.95.2.0/24"
+  "public_subnet" = "10.95.1.0/24"
+  "vpc_cidr" = "10.95.0.0/16"
+}
+wif_provider = "projects/515368100757/locations/global/workloadIdentityPools/dv-askhat-9523-github/providers/github"
+
+[exited with code 0]

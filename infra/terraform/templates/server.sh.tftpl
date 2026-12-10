@@ -1,0 +1,67 @@
+#!/bin/bash
+# k3s SERVER bootstrap: GCE startup script (Debian 12), rendered by Terraform.
+# Runs on every boot; every step is idempotent.
+set -euo pipefail
+exec > >(tee -a /var/log/bootstrap.log) 2>&1
+echo "== bootstrap ${prefix} server $(date -u)"
+
+command -v jq >/dev/null || { apt-get update -qq && apt-get install -y -qq jq git curl; }
+
+if ! systemctl is-active --quiet k3s; then
+  K3S_TOKEN=$(gcloud secrets versions access latest --secret='${token_secret}' --project='${project_id}')
+  EXT_IP=$(curl -s -H 'Metadata-Flavor: Google' http://metadata.google.internal/computeMetadata/v1/instance/network-interfaces/0/access-configs/0/external-ip)
+  curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION='${k3s_version}' K3S_TOKEN="$K3S_TOKEN" sh -s - server \
+    --node-name ${prefix}-server \
+    --node-label role=server \
+    --tls-san "$EXT_IP" \
+    --write-kubeconfig-mode 0600
+  unset K3S_TOKEN
+fi
+
+export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+until kubectl get nodes >/dev/null 2>&1; do sleep 5; done
+for ns in ${prefix} monitoring logging; do
+  kubectl create namespace "$ns" --dry-run=client -o yaml | kubectl apply -f -
+done
+
+# ---- node tools: Secret Manager -> k8s Secrets sync, Artifact Registry pull secret ----
+cat >/usr/local/sbin/sync-secrets.sh <<'SYNC'
+${sync_script}
+SYNC
+cat >/usr/local/sbin/registry-refresh.sh <<'REG'
+${ar_script}
+REG
+chmod 755 /usr/local/sbin/sync-secrets.sh /usr/local/sbin/registry-refresh.sh
+cat >/etc/default/platform <<ENV
+PREFIX=${prefix}
+PROJECT_ID=${project_id}
+REGION=${region}
+REGISTRY=${registry}
+KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+ENV
+
+for job in sync-secrets:2min registry-refresh:30min; do
+  name=$${job%%:*}; every=$${job##*:}
+  cat >/etc/systemd/system/$name.service <<UNIT
+[Unit]
+Description=$name
+After=k3s.service
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/default/platform
+ExecStart=/usr/local/sbin/$name.sh
+UNIT
+  cat >/etc/systemd/system/$name.timer <<UNIT
+[Unit]
+Description=run $name every $every
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=$every
+[Install]
+WantedBy=timers.target
+UNIT
+done
+systemctl daemon-reload
+systemctl enable --now sync-secrets.timer registry-refresh.timer
+systemctl start registry-refresh.service sync-secrets.service || true
+echo "== bootstrap done $(date -u)"
