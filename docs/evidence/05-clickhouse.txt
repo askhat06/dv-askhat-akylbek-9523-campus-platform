@@ -1,0 +1,12 @@
+# ClickHouse: the app writes one event per write (create/update/delete/attach)
+$ SELECT toStartOfHour(ts) hour, action, count() FROM campus.events GROUP BY hour, action
+   ┌────────────────hour─┬─action─┬─events─┐
+1. │ 2026-12-10 12:00:00 │ create │      4 │
+   └─────────────────────┴────────┴────────┘
+$ SELECT * FROM campus.events ORDER BY ts DESC LIMIT 5
+   ┌──────────────────────ts─┬─action─┬─item_id─┬─owner───────────────────────────────────┐
+1. │ 2026-12-10 12:21:21.415 │ create │       4 │ Askhat Akylbek (dv-askhat-akylbek-9523) │
+2. │ 2026-12-10 12:21:20.988 │ create │       3 │ Askhat Akylbek (dv-askhat-akylbek-9523) │
+3. │ 2026-12-10 12:21:20.516 │ create │       2 │ Askhat Akylbek (dv-askhat-akylbek-9523) │
+4. │ 2026-12-10 12:16:18.998 │ create │       1 │ Askhat Akylbek (dv-askhat-akylbek-9523) │
+   └─────────────────────────┴────────┴─────────┴─────────────────────────────────────────┘

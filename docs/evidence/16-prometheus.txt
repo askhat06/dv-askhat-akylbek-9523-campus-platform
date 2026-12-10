@@ -1,0 +1,19 @@
+$ prometheus /api/v1/targets (health per job)
+  apiserver                                     up    x1
+  coredns                                       up    x1
+  dv-askhat-akylbek-9523-app                    up    x2
+  dv-askhat-akylbek-9523-mon-alertmanager       up    x2
+  dv-askhat-akylbek-9523-mon-operator           up    x1
+  dv-askhat-akylbek-9523-mon-prometheus         up    x2
+  dv-askhat-akylbek-9523-monitoring-grafana     up    x1
+  dv-askhat-akylbek-9523-postgres-exporter      up    x1
+  kube-state-metrics                            up    x1
+  kubelet                                       up    x6
+  node-exporter                                 up    x2
+
+$ prometheus /api/v1/rules (custom group)
+  HighErrorRate          ok  inactive 100 * sum(rate(http_requests_total{namespace="dv-askhat-akylbek-9523",status=~"5.."}[5m])) / clamp_min(sum(rat
+  HighLatencyP95         ok  inactive 1000 * histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{namespace="dv-askhat-ak
+  PostgresDown           ok  inactive max(pg_up{namespace="dv-askhat-akylbek-9523"}) < 1 or absent(pg_up{namespace="dv-askhat-akylbek-9523"})
+  AppPodRestarting       ok  inactive increase(kube_pod_container_status_restarts_total{namespace="dv-askhat-akylbek-9523"}[10m]) > 2
+  AppNotEnoughReplicas   ok  inactive kube_deployment_status_replicas_available{deployment="dv-askhat-akylbek-9523-app",namespace="dv-askhat-akylbek

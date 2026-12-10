@@ -1,0 +1,49 @@
+# VPC and subnets (variant vpc_cidr 10.95.0.0/16)
+NAME                            REGION       RANGE         PRIVATE_IP_GOOGLE_ACCESS
+dv-askhat-akylbek-9523-private  us-central1  10.95.2.0/24  True
+dv-askhat-akylbek-9523-public   us-central1  10.95.1.0/24  True
+
+# firewall rules of our VPC (everything else: implied deny ingress)
+NAME                                        NETWORK                     SRC              SRC_TAGS                                                    ALLOW           TARGETS
+dv-askhat-akylbek-9523-allow-cluster        dv-askhat-akylbek-9523-vpc                   dv-askhat-akylbek-9523-server,dv-askhat-akylbek-9523-agent  icmp,udp,tcp    dv-askhat-akylbek-9523-server,dv-askhat-akylbek-9523-agent
+dv-askhat-akylbek-9523-allow-iap-ssh        dv-askhat-akylbek-9523-vpc  35.235.240.0/20                                                              tcp:22          dv-askhat-akylbek-9523-server,dv-askhat-akylbek-9523-agent
+dv-askhat-akylbek-9523-allow-kubeapi-admin  dv-askhat-akylbek-9523-vpc  92.46.107.68/32                                                              tcp:6443        dv-askhat-akylbek-9523-server
+dv-askhat-akylbek-9523-allow-web            dv-askhat-akylbek-9523-vpc  0.0.0.0/0                                                                    tcp:80,tcp:443  dv-askhat-akylbek-9523-server
+
+# VMs: only the server has an external IP; the DB node (agent) is private
+NAME                               INTERNAL   EXTERNAL        SERVICE_ACCOUNT
+dv-askhat-akylbek-9523-k3s-agent   10.95.2.2                  dv-askhat-9523-node@dv-askhat-akylbek-9523.iam.gserviceaccount.com
+dv-askhat-akylbek-9523-k3s-server  10.95.1.2  34.170.168.123  dv-askhat-9523-node@dv-askhat-akylbek-9523.iam.gserviceaccount.com
+
+# DB not reachable from the internet: from my laptop
+$ nc -vz -w 5 34.170.168.123 5432   (public IP of the server)
+connection failed / timed out: port 5432 is not reachable
+$ nc -vz -w 5 10.95.2.2 5432        (agent private IP, no route from the internet)
+connection failed / timed out: private address, not routable
+$ kubectl get svc (PostgreSQL is a headless ClusterIP service, no NodePort/LoadBalancer)
+NAME                              TYPE        CLUSTER-IP   EXTERNAL-IP   PORT(S)    AGE
+dv-askhat-akylbek-9523-postgres   ClusterIP   None         <none>        5432/TCP   13m
+
+# no cloud keys on the VMs: identity comes from the attached service account (metadata server)
+$ curl metadata .../service-accounts/default/email
+dv-askhat-9523-node@dv-askhat-akylbek-9523.iam.gserviceaccount.com
+$ gcloud auth list
+                          Credentialed Accounts
+ACTIVE  ACCOUNT
+*       dv-askhat-9523-node@dv-askhat-akylbek-9523.iam.gserviceaccount.com
+
+To set the active account, run:
+    $ gcloud config set account `ACCOUNT`
+
+$ sudo find / -name "*credentials*.json" -o -name "*-key.json"   (only gcloud SDK test fixtures, no service-account keys)
+/usr/lib/google-cloud-sdk/platform/gsutil/gslib/tests/test_data/test_external_account_credentials.json
+/usr/lib/google-cloud-sdk/platform/gsutil/gslib/tests/test_data/test_external_account_authorized_user_credentials.json
+(none)
+$ sudo ls /root/.config/gcloud   (token cache of the metadata-server identity "gce", no key file)
+access_tokens.db
+active_config
+configurations
+credentials.db
+default_configs.db
+gce
+logs

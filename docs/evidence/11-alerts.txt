@@ -1,0 +1,14 @@
+# Alert drill: PostgreSQL stopped on purpose (kubectl scale statefulset postgres --replicas=0) at 12:35:33 UTC
+# Client traffic to /api/items during the outage: 7x 500, then 503 (pods unready, no endpoints)
+$ curl prometheus /api/v1/alerts
+  HighErrorRate critical firing activeAt 2026-12-10T12:36:18.316572473Z
+  PostgresDown critical firing activeAt 2026-12-10T12:35:48.316572473Z
+  AppNotEnoughReplicas warning firing activeAt 2026-12-10T12:36:18.316572473Z
+  KubeDeploymentReplicasMismatch warning pending activeAt 2026-12-10T12:37:52.42589912Z
+  KubePdbNotEnoughHealthyPods warning pending activeAt 2026-12-10T12:36:22.42589912Z
+$ curl alertmanager /api/v2/alerts
+  AppNotEnoughReplicas active startsAt 2026-12-10T12:38:18.316Z | fewer than 2 app replicas available
+  PostgresDown active startsAt 2026-12-10T12:36:48.316Z | PostgreSQL is down (postgres-exporter pg_up=0)
+  HighErrorRate active startsAt 2026-12-10T12:38:18.316Z | 5xx error rate is 47.75% (> 1%)
+# Recovery: kubectl scale statefulset postgres --replicas=1 at 12:40:28 UTC
+# After recovery, firing app alerts: none (resolved)

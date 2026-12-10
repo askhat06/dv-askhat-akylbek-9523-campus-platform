@@ -1,0 +1,18 @@
+# 1) client sends a request with its own x-request-id (the app echoes it back)
+$ curl -i -H 'x-request-id: demo-173107-askhat' http://34.170.168.123/api/items/1
+HTTP/1.1 200 OK
+X-Request-Id: demo-173107-askhat
+(and a PUT with the same id)
+
+# 2) Cloud Logging query (Log Explorer / gcloud): jsonPayload.request_id="demo-173107-askhat"
+TIMESTAMP                       TYPE           CLUSTER_NAME                NAMESPACE_NAME          POD_NAME                                     METHOD  PATH          STATUS  DURATION_MS
+2026-12-10T12:31:08.901372575Z  k8s_container  dv-askhat-akylbek-9523-k3s  dv-askhat-akylbek-9523  dv-askhat-akylbek-9523-app-6447d98d9c-8cj9s  PUT     /api/items/1  200     63.7
+2026-12-10T12:31:08.406695188Z  k8s_container  dv-askhat-akylbek-9523-k3s  dv-askhat-akylbek-9523  dv-askhat-akylbek-9523-app-6447d98d9c-8cj9s  GET     /api/items/1  200     4.5
+
+# 3) retention: pod logs are routed by a sink into a log bucket with 7-day retention
+lifecycleState: ACTIVE
+name: projects/dv-askhat-akylbek-9523/locations/global/buckets/dv-askhat-akylbek-9523-k8s
+retentionDays: 7
+destination: logging.googleapis.com/projects/dv-askhat-akylbek-9523/locations/global/buckets/dv-askhat-akylbek-9523-k8s
+filter: resource.type="k8s_container" AND resource.labels.cluster_name="dv-askhat-akylbek-9523-k3s"
+name: dv-askhat-akylbek-9523-k8s-sink
