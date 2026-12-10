@@ -1,0 +1,52 @@
+# Node failure drill: cordon + drain the k3s SERVER node while ops/load.sh (3 clients, 120 s) hits http://34.170.168.123/api/items
+# Traefik runs 2 replicas with a PDB (k8s/platform/traefik-config.yaml); the app has a PDB minAvailable=1
+$ kubectl get pods -o wide (before)
+NAME                                          READY   STATUS    RESTARTS   AGE     IP           NODE                           NOMINATED NODE   READINESS GATES
+dv-askhat-akylbek-9523-app-6447d98d9c-8cj9s   1/1     Running   0          19m     10.42.1.11   dv-askhat-akylbek-9523-agent   <none>           <none>
+dv-askhat-akylbek-9523-app-6447d98d9c-kbp6k   1/1     Running   0          5m28s   10.42.1.19   dv-askhat-akylbek-9523-agent   <none>           <none>
+NAME                       READY   STATUS    RESTARTS   AGE   IP           NODE                            NOMINATED NODE   READINESS GATES
+traefik-6c4998b95b-6gkbr   1/1     Running   0          33s   10.42.0.19   dv-askhat-akylbek-9523-server   <none>           <none>
+traefik-6c4998b95b-rwvc4   1/1     Running   0          20s   10.42.1.29   dv-askhat-akylbek-9523-agent    <none>           <none>
+$ kubectl cordon dv-askhat-akylbek-9523-server
+node/dv-askhat-akylbek-9523-server cordoned
+$ kubectl drain dv-askhat-akylbek-9523-server --ignore-daemonsets --delete-emptydir-data
+node/dv-askhat-akylbek-9523-server already cordoned
+evicting pod kube-system/traefik-6c4998b95b-6gkbr
+evicting pod kube-system/helm-install-traefik-69vh4
+pod/helm-install-traefik-69vh4 evicted
+pod/traefik-6c4998b95b-6gkbr evicted
+node/dv-askhat-akylbek-9523-server drained
+$ kubectl get nodes
+NAME                            STATUS                     ROLES           AGE   VERSION
+dv-askhat-akylbek-9523-agent    Ready                      <none>          24m   v1.34.3+k3s1
+dv-askhat-akylbek-9523-server   Ready,SchedulingDisabled   control-plane   25m   v1.34.3+k3s1
+$ kubectl get pods -o wide (after: all app pods on the agent)
+NAME                                          READY   STATUS    RESTARTS   AGE     IP           NODE                           NOMINATED NODE   READINESS GATES
+dv-askhat-akylbek-9523-app-6447d98d9c-8cj9s   1/1     Running   0          20m     10.42.1.11   dv-askhat-akylbek-9523-agent   <none>           <none>
+dv-askhat-akylbek-9523-app-6447d98d9c-kbp6k   1/1     Running   0          5m35s   10.42.1.19   dv-askhat-akylbek-9523-agent   <none>           <none>
+NAME                       READY   STATUS    RESTARTS   AGE   IP           NODE                           NOMINATED NODE   READINESS GATES
+traefik-6c4998b95b-f7wg5   0/1     Running   0          4s    10.42.1.30   dv-askhat-akylbek-9523-agent   <none>           <none>
+traefik-6c4998b95b-rwvc4   1/1     Running   0          28s   10.42.1.29   dv-askhat-akylbek-9523-agent   <none>           <none>
+$ curl /info during the drain
+{"app":"Travel grants","owner":"Askhat Akylbek (dv-askhat-akylbek-9523)","version":"boot-0.1.0","git_sha":"local","hostname":"dv-askhat-akylbek-9523-app-6447d98d9c-kbp6k","db_engine":"postgresql","storage_backend":"gcs","analytics":true}
+
+== Drill #2 (after fix: Traefik 2 replicas + PDB, preferred anti-affinity) ==
+$ kubectl drain dv-askhat-akylbek-9523-server --ignore-daemonsets --delete-emptydir-data
+$ bash ops/load.sh http://34.170.168.123 120 3   (during drain)
+requests ok=277 failed=0
+$ kubectl uncordon dv-askhat-akylbek-9523-server
+node/dv-askhat-akylbek-9523-server uncordoned
+NAME                            STATUS   ROLES           AGE   VERSION
+dv-askhat-akylbek-9523-agent    Ready    <none>          27m   v1.34.3+k3s1
+dv-askhat-akylbek-9523-server   Ready    control-plane   28m   v1.34.3+k3s1
+NAME                       READY   STATUS    RESTARTS   AGE     IP           NODE                           NOMINATED NODE   READINESS GATES
+traefik-6c4998b95b-f7wg5   1/1     Running   0          2m43s   10.42.1.30   dv-askhat-akylbek-9523-agent   <none>           <none>
+traefik-6c4998b95b-rwvc4   1/1     Running   0          3m7s    10.42.1.29   dv-askhat-akylbek-9523-agent   <none>           <none>
+NAME                                                        READY   STATUS      RESTARTS   AGE     IP           NODE                           NOMINATED NODE   READINESS GATES
+dv-askhat-akylbek-9523-app-6447d98d9c-8cj9s                 1/1     Running     0          22m     10.42.1.11   dv-askhat-akylbek-9523-agent   <none>           <none>
+dv-askhat-akylbek-9523-app-6447d98d9c-kbp6k                 1/1     Running     0          8m16s   10.42.1.19   dv-askhat-akylbek-9523-agent   <none>           <none>
+dv-askhat-akylbek-9523-clickhouse-0                         1/1     Running     0          23m     10.42.1.10   dv-askhat-akylbek-9523-agent   <none>           <none>
+dv-askhat-akylbek-9523-pg-backup-manual-1-gg9c4             0/1     Completed   0          11m     10.42.1.17   dv-askhat-akylbek-9523-agent   <none>           <none>
+dv-askhat-akylbek-9523-pg-restore-dv9dm-qtllw               0/1     Completed   0          10m     10.42.1.18   dv-askhat-akylbek-9523-agent   <none>           <none>
+dv-askhat-akylbek-9523-postgres-0                           1/1     Running     0          23m     10.42.1.9    dv-askhat-akylbek-9523-agent   <none>           <none>
+dv-askhat-akylbek-9523-postgres-exporter-845485c5fc-shd67   1/1     Running     0          23m     10.42.1.5    dv-askhat-akylbek-9523-agent   <none>           <none>

@@ -1,131 +1,161 @@
-# campus-app — final project template
+# Travel grants — `dv-askhat-akylbek-9523` campus platform
 
-> **CSS4003 DevOps 2 — Final Project template (Narxoz University).** Click **“Use this template”** to create your own public repo.
-> Assignment: [final-project.pdf](https://weeebdev-edu.github.io/css4003/pdfs/final-project.pdf) · Rubric: [final-project-rubric.pdf](https://weeebdev-edu.github.io/css4003/pdfs/final-project-rubric.pdf) · Report template: [final-project-report-template.pdf](https://weeebdev-edu.github.io/css4003/pdfs/final-project-report-template.pdf) · Free tier guide: [free-tier-guide.pdf](https://weeebdev-edu.github.io/css4003/pdfs/free-tier-guide.pdf)
+CSS4003 DevOps 2 final project ("My Service in Production") by **Askhat Akylbek**.
+A small FastAPI service for **travel grant applications** (title, destination, amount)
+run the way a real team runs production: on GCP, with Terraform, a 2-node k3s cluster,
+a self-hosted PostgreSQL and ClickHouse, Secret Manager, CI security gates, CD with
+approval, Prometheus/Grafana, and Fluent Bit shipping logs to Cloud Logging.
 
+| | |
+|---|---|
+| Live URL (while running) | http://34.170.168.123/ |
+| Report evidence | [`docs/evidence/`](docs/evidence/) |
+| Decisions | [`docs/adr/`](docs/adr/) |
+| Changes | [`CHANGELOG.md`](CHANGELOG.md) |
+| Demo video | see the report (link added after recording) |
 
-A small, production-shaped web service that you **deploy and operate** for your
-final project. The app is done for you, already observable and configurable.
-Your job is everything around it: infrastructure, containers, orchestration,
-CI/CD, secrets, monitoring, logging, security and the database.
+## My variant
 
-Click **Use this template** to create your own repository (public, so it works
-as a portfolio). Read your course's final-project assignment for the exact
-requirements and your personal variant.
+| Field | Value | Applied in |
+|---|---|---|
+| theme | Travel grants | `APP_NAME`, `destination`/`amount_usd` fields ([app/main.py](app/main.py)) |
+| resource_prefix | `dv-askhat-akylbek-9523` | every GCP and Kubernetes name ([infra/terraform](infra/terraform), [k8s](k8s)) |
+| vpc_cidr | `10.95.0.0/16` | [variables.tf](infra/terraform/variables.tf): public `10.95.1.0/24`, private `10.95.2.0/24` |
+| db_engine | postgresql | [k8s/db/postgres.yaml](k8s/db/postgres.yaml) (PostgreSQL 18 StatefulSet) |
+| clickhouse_required | yes | [k8s/db/clickhouse.yaml](k8s/db/clickhouse.yaml), events written by the app |
+| cluster | k3s-2-nodes | server + agent VMs ([compute.tf](infra/terraform/compute.tf)) |
+| logging_stack | cloud-logging-fluentbit | [k8s/platform/fluent-bit.yaml](k8s/platform/fluent-bit.yaml) |
+| password_min_length | 13 | `passwordcheck.min_password_length=13` in PostgreSQL, `PASSWORD_MIN_LENGTH=13` in the app and CI |
+| password_require_symbol | no | `PASSWORD_REQUIRE_SYMBOL=no` ([configmap](k8s/app/configmap.yaml), [CI gate](ops/check-password-policy.sh)) |
+| hpa_cpu_target | 50 | [k8s/app/hpa.yaml](k8s/app/hpa.yaml) |
+| alert_error_rate_pct | 1 | `HighErrorRate` in [alerts.yaml](k8s/monitoring/alerts.yaml) |
+| alert_p95_ms | 700 | `HighLatencyP95` in [alerts.yaml](k8s/monitoring/alerts.yaml) |
+| backup_cron_utc | `0 5 * * *` | [backup-cronjob.yaml](k8s/db/backup-cronjob.yaml) |
+| backup_retention_days | 7 | GCS lifecycle rule in [storage.tf](infra/terraform/storage.tf) |
 
-## What the app does
+## Architecture
 
-- Stores **items** (title, description) in a relational database:
-  **PostgreSQL** or **MySQL**.
-- Stores **attachments** in object storage: a local folder, **Amazon S3** or
-  **Google Cloud Storage**.
-- Optionally records every write as an event in **ClickHouse** (analytics).
-- Exposes **health checks**, **Prometheus metrics** and **JSON logs**.
-- Has a **password policy checker** you can use in your security checks.
-
-## Run it locally (5 minutes)
-
-You need Docker with Compose.
-
-```bash
-cp .env.example .env            # edit the values; never commit .env
-docker compose up --build       # app + PostgreSQL
-curl localhost:8000/readyz      # {"ready":true,...}
-curl -X POST localhost:8000/api/items -H 'content-type: application/json' -d '{"title":"hello"}'
+```mermaid
+flowchart LR
+  user((Users)) -->|HTTP 80/443| ing
+  dev((Admin)) -->|6443 from admin IP only| srv
+  dev -.->|SSH only via IAP| srv
+  subgraph GCP project dv-askhat-akylbek-9523 / us-central1
+    subgraph VPC["VPC dv-askhat-akylbek-9523-vpc 10.95.0.0/16"]
+      subgraph PUB["public subnet 10.95.1.0/24"]
+        srv["k3s server VM (external IP)<br/>Traefik ingress, app pods,<br/>Prometheus, Grafana, Alertmanager"]
+        ing[Traefik Ingress] --> app1[app pod]
+      end
+      subgraph PRIV["private subnet 10.95.2.0/24 (no external IPs)"]
+        agt["k3s agent VM<br/>PostgreSQL 18 StatefulSet + PVC<br/>ClickHouse StatefulSet<br/>app pods, backup CronJob"]
+      end
+      srv <-->|k3s cluster traffic| agt
+      agt -->|egress only| nat[Cloud NAT]
+    end
+    ar[(Artifact Registry<br/>SHA + semver tags)]
+    sm[(Secret Manager)]
+    gcs[(GCS backups<br/>7-day lifecycle)]
+    cl[(Cloud Logging<br/>bucket, 7 days)]
+  end
+  gha[GitHub Actions] -->|WIF, no keys| ar
+  gha -->|IAP SSH + OS Login: deploy.sh| srv
+  sm -->|sync timer -> k8s Secrets| srv
+  agt -->|pg_dump| gcs
+  srv & agt -->|Fluent Bit| cl
 ```
 
-Other local setups:
+* **Public:** only the k3s server's external IP, ports 80/443 (Traefik). 6443 is open to the admin IP only, SSH only through IAP.
+* **Private:** the agent VM has no external IP. PostgreSQL and ClickHouse are pinned to it (`nodeSelector: role=db`) and exposed only as ClusterIP services.
+* **Identity:** both VMs run as the `dv-askhat-9523-node` service account (metadata server). There are no key files on VMs, in pods or in GitHub. CI uses Workload Identity Federation.
 
-```bash
-# MySQL instead of PostgreSQL: switch DB_URL in .env to the mysql line, then
-docker compose --profile mysql up --build
-# ClickHouse analytics: uncomment CLICKHOUSE_URL in .env, then
-docker compose --profile clickhouse up --build
-# Prometheus (:9090) + Grafana (:3000, admin / GRAFANA_ADMIN_PASSWORD) with a ready dashboard
-docker compose --profile monitoring up --build
-# Port already taken on your machine? APP_PORT=8080 GRAFANA_PORT=3300 docker compose ...
+## Repository layout
+
+```
+app/, tests/            FastAPI service (from the template + travel-grant fields, symbol policy switch)
+infra/terraform/        all GCP resources (network, VMs, NAT, firewall, AR, GCS, Secret Manager, WIF, logging)
+k8s/app/                Deployment, Service, Ingress, HPA, PDB, ConfigMap (Kustomize)
+k8s/db/                 PostgreSQL + roles init, postgres-exporter, ClickHouse, backup CronJob
+k8s/platform/           kube-prometheus-stack and Fluent Bit (k3s HelmChart CRs)
+k8s/monitoring/         ServiceMonitors, PrometheusRule (alerts), Grafana dashboard JSON
+k8s/jobs/               one-off restore Job
+ops/                    backup, restore, healthcheck, deploy, secret seed/rotation, load, CI helpers
+ops/node/               Secret Manager -> k8s sync, Artifact Registry pull secret (systemd timers)
+.github/workflows/      ci (gates), cd (main), release (tags, prod approval), rollback
+docs/adr/, docs/evidence/
 ```
 
-Run the tests and the linter without Docker:
+## Deploy from zero
+
+Prerequisites: `gcloud` logged in to a project with billing, Terraform >= 1.6, `kubectl`.
 
 ```bash
+# 1. infrastructure (about 3 minutes); VMs bootstrap k3s with their startup scripts
+cd infra/terraform
+cp terraform.tfvars.example terraform.tfvars      # set admin_cidr = "<your-ip>/32"
+terraform init && terraform apply
+# 2. secrets: random values go straight into Secret Manager (nothing printed or saved)
+bash ../../ops/seed-secrets.sh
+# 3. GitHub repo variables from the outputs, then environments `staging` and `prod` (required reviewer)
+terraform output -raw wif_provider     # -> variable GCP_WIF_PROVIDER
+terraform output -raw ci_service_account  # -> variable GCP_SA
+# 4. push to main: the cd workflow builds, pushes <sha> to Artifact Registry and runs ops/deploy.sh
+```
+
+kubectl from your laptop:
+
+```bash
+gcloud compute ssh dv-askhat-akylbek-9523-k3s-server --zone us-central1-a --tunnel-through-iap \
+  --command 'sudo cat /etc/rancher/k3s/k3s.yaml' | sed "s/127.0.0.1/$(terraform output -raw server_public_ip)/" > ~/.kube/dv-askhat.yaml
+export KUBECONFIG=~/.kube/dv-askhat.yaml
+```
+
+Grafana and Prometheus are not public:
+`kubectl -n monitoring port-forward svc/dv-askhat-akylbek-9523-monitoring-grafana 3000:80` → http://localhost:3000
+(admin password is in Secret Manager: `dv-askhat-akylbek-9523__monitoring__grafana-admin__admin-password`).
+
+## Release and rollback
+
+* **Release:** `git tag v1.2.0 && git push origin v1.2.0` → `release` workflow adds the semver tag to the
+  already-built SHA image, creates the GitHub Release and waits for approval of the `prod` environment before deploying.
+* **Rollback (one workflow run):** Actions → `rollback` → *Run workflow* with a previous tag (e.g. `v1.1.0`).
+* **Rollback (one command, on the cluster):** `kubectl -n dv-askhat-akylbek-9523 rollout undo deploy/dv-askhat-akylbek-9523-app`
+* Images are immutable (`immutable_tags = true`) and `latest` is never deployed (`deploy.sh` refuses it).
+
+## Operations
+
+| Task | Command |
+|---|---|
+| Health check | `ops/healthcheck.sh http://34.170.168.123` |
+| Backup now | `kubectl -n dv-askhat-akylbek-9523 create job --from=cronjob/dv-askhat-akylbek-9523-pg-backup manual-$(date +%s)` |
+| Restore latest | `kubectl create -f k8s/jobs/restore-job.yaml` |
+| Rotate DB password | on the server: `sudo bash /opt/platform/ops/rotate-db-password.sh` |
+| Load test (HPA) | `ops/load.sh http://34.170.168.123 120 40` |
+
+### Troubleshooting: the app is down
+
+```bash
+ops/healthcheck.sh http://<ip>                                  # which check fails: healthz, readyz, api?
+kubectl -n dv-askhat-akylbek-9523 get pods -o wide               # CrashLoop? Pending? which node?
+kubectl -n dv-askhat-akylbek-9523 describe pod <pod>             # events: image pull, probes, OOMKilled
+kubectl -n dv-askhat-akylbek-9523 logs deploy/dv-askhat-akylbek-9523-app --tail=50
+curl -s http://<ip>/readyz                                       # {"checks":{"db":false}} -> look at postgres
+kubectl -n dv-askhat-akylbek-9523 logs dv-askhat-akylbek-9523-postgres-0
+kubectl get nodes; kubectl top nodes                             # node NotReady / memory pressure
+# on a node (IAP SSH): gcloud compute ssh dv-askhat-akylbek-9523-k3s-server --tunnel-through-iap
+sudo systemctl status k3s; sudo journalctl -u k3s --since "15 min ago"
+sudo ss -tlnp | grep -E ':80|:443|:6443'                         # is Traefik/k3s listening?
+sudo journalctl -u sync-secrets --since "10 min ago"            # secrets not synced?
+```
+
+Logs of all pods: Cloud Logging → Log Explorer, e.g. `jsonPayload.request_id="<id from the x-request-id header>"`.
+
+## Cost and teardown
+
+`terraform destroy` removes everything (buckets have `force_destroy`). Estimate and teardown proof are in the report.
+
+## Local development
+
+```bash
+cp .env.example .env && docker compose up --build     # app + PostgreSQL
 make venv && make test && make lint
 ```
-
-## Configuration (environment variables)
-
-Every setting is an environment variable. **Any secret can instead be read from
-a file**: set `NAME_FILE=/path/to/file` (this is how Kubernetes and Docker
-secrets are mounted).
-
-| Variable | Required | Example / default | Meaning |
-|---|---|---|---|
-| `SECRET_KEY` | **yes** | 48 random chars | App secret. The app refuses to start if it's missing or shorter than 32 characters. |
-| `DB_URL` | **yes** | `postgresql+psycopg://app_rw:${DB_PASSWORD}@db:5432/campus` | Database. Use `mysql+pymysql://...` for MySQL. |
-| `DB_PASSWORD` | if `DB_URL` has `${DB_PASSWORD}` | from your secret manager | Filled into `DB_URL` and URL-encoded by the app. |
-| `CLICKHOUSE_URL` | no | `clickhouse://analytics:PW@clickhouse:8123/campus` | Enables the ClickHouse events table. |
-| `STORAGE_BACKEND` | no | `local` · `s3` · `gcs` | Where attachments go. |
-| `BUCKET` | for s3/gcs | `ivanov-230103-files` | Bucket name (or a folder for `local`). |
-| `APP_NAME` | no | `campus-app` | Shown on the home page. |
-| `APP_OWNER` | no | `Ivanov Ivan (230103001)` | **Put your name and ID here.** Shown on `/` and `/info`. |
-| `APP_VERSION`, `GIT_SHA` | no | set by your CI | Shown on `/info`; useful to prove which release is running. |
-| `LOG_LEVEL`, `LOG_FORMAT` | no | `INFO`, `json` | Logging. Keep JSON in production. |
-| `PASSWORD_MIN_LENGTH` | no | `12` | Used by the password checker. |
-
-Cloud credentials are **not** configured here. boto3 (AWS) and
-google-cloud-storage (GCP) use their default credential chains: an instance
-role or service account in the cloud, `AWS_ENDPOINT_URL` for local emulators.
-Never put access keys in the image, the repo or `.env` files you commit.
-
-## Endpoints
-
-| Method & path | What it does |
-|---|---|
-| `GET /` | HTML page with app name, owner, version and the host that served it |
-| `GET /info` | JSON: version, git sha, hostname, db engine, storage backend |
-| `GET /healthz` | Liveness: the process is up (no dependencies checked) |
-| `GET /readyz` | Readiness: database and storage reachable, else **503** |
-| `GET /metrics` | Prometheus: `http_requests_total`, `http_request_duration_seconds`, `items_total`, `db_up` |
-| `GET/POST /api/items` | List (with `limit`, `offset`) / create items |
-| `GET/PUT/DELETE /api/items/{id}` | Read / update / delete one item |
-| `POST/GET /api/items/{id}/attachment` | Upload / download a file (multipart field `file`, max 10 MB) |
-| `POST /api/admin/check-password` | `{"password": "..."}` → which policy rules pass |
-
-Interactive API docs: `http://localhost:8000/docs`.
-
-## What's in the repo
-
-```
-app/                 the service (FastAPI, SQLAlchemy, prometheus-client)
-app/sql/             EXAMPLE least-privilege roles for PostgreSQL / MySQL, ClickHouse DDL
-tests/               pytest suite (uses SQLite, no services needed)
-Dockerfile           multi-stage, non-root, with HEALTHCHECK
-compose.yaml         LOCAL development only
-deploy/local/        Prometheus + Grafana config for the local monitoring profile
-.github/workflows/   ci.yml: lint + tests only
-```
-
-## What is deliberately left for you
-
-The template stops at "runs on my laptop". Your project adds, depending on your
-course and variant:
-
-- **Infrastructure as code** (Terraform) for your cloud: AWS **or** GCP.
-- **Networking**: your own VPC, subnets and firewall rules; the database is
-  never reachable from the internet.
-- **Orchestration**: Kubernetes manifests or a Helm chart (Deployment,
-  Service, Ingress, probes using `/healthz` and `/readyz`, resource limits,
-  autoscaling), or the platform your variant requires.
-- **Database**: your own PostgreSQL / MySQL (and ClickHouse if your variant
-  has it) with separate roles (`admin`, `app_rw`, `app_ro`), a password policy
-  and backups. Start from `app/sql/`, then harden it.
-- **Secrets**: a cloud secret manager (AWS Secrets Manager / SSM Parameter
-  Store, or GCP Secret Manager), delivered to the app as env vars or files.
-- **CI/CD**: extend `ci.yml` with image build, security checks (secret scan,
-  image scan, dependency audit, password policy), push to a registry, deploy
-  and rollback.
-- **Monitoring and logging**: scrape `/metrics`, dashboards, alert rules,
-  central collection of the JSON logs.
-
-Keep the app code mostly as it is: you're graded on how you build, ship, secure
-and run it, not on new features.

@@ -1,0 +1,65 @@
+# 1) backup: CronJob schedule (variant 0 5 * * * UTC) and a manual run from it
+NAME                               SCHEDULE    TZ
+dv-askhat-akylbek-9523-pg-backup   0 5 * * *   Etc/UTC
+backup: dumping campus@dv-askhat-akylbek-9523-postgres
+backup: uploading 4938 bytes to gs://dv-askhat-akylbek-9523-backups/postgres/campus-20261210T122130Z.dump
+backup: stored postgres/campus-20261210T122130Z.dump (4938 bytes)
+backup: OK postgres/campus-20261210T122130Z.dump
+
+$ gcloud storage ls -l gs://dv-askhat-akylbek-9523-backups/postgres/
+      4938  2026-12-10T12:21:30Z  gs://dv-askhat-akylbek-9523-backups/postgres/campus-20261210T122130Z.dump
+TOTAL: 1 objects, 4938 bytes (4.82kiB)
+
+$ gcloud storage buckets describe gs://dv-askhat-akylbek-9523-backups --format="json(lifecycle_config)"
+{
+  "lifecycle_config": {
+    "rule": [
+      {
+        "action": {
+          "type": "Delete"
+        },
+        "condition": {
+          "age": 7,
+          "matchesPrefix": [
+            "postgres/"
+          ]
+        }
+      }
+    ]
+  }
+}
+
+# 2) data BEFORE
+ id |       title        | destination | amount_usd 
+----+--------------------+-------------+------------
+  1 | DevOps Days Berlin | Berlin      |       1500
+  2 | Hackathon Almaty   | Almaty      |        300
+  3 | PyCon Prague       | Prague      |       1800
+  4 | KubeCon Amsterdam  | Amsterdam   |       2500
+(4 rows)
+
+# 3) disaster: delete all rows
+DELETE 4
+ count 
+-------
+     0
+(1 row)
+
+# 4) restore from the latest backup (k8s/jobs/restore-job.yaml)
+job.batch/dv-askhat-akylbek-9523-pg-restore-dv9dm
+job.batch/dv-askhat-akylbek-9523-pg-restore-dv9dm condition met
+restore: downloading gs://dv-askhat-akylbek-9523-backups/postgres/campus-20261210T122130Z.dump
+restore: restoring data into campus@dv-askhat-akylbek-9523-postgres (schema, owner and grants stay)
+restore: OK, rows now: 4
+# 5) data AFTER
+ id |       title        | destination | amount_usd 
+----+--------------------+-------------+------------
+  1 | DevOps Days Berlin | Berlin      |       1500
+  2 | Hackathon Almaty   | Almaty      |        300
+  3 | PyCon Prague       | Prague      |       1800
+  4 | KubeCon Amsterdam  | Amsterdam   |       2500
+(4 rows)
+
+
+# app still serves the data
+[{"title":"DevOps Days Berlin","description":"","destination":"Berlin","amount_usd":1500.0,"id":1,"created_at":"2026-12-10T12:16:18.993873","attachment_name":null},{"title":"Hackathon Almaty","description":"","destination":"Almaty","amount_usd":300.0,"id":2,"created_at":"2026-12-10T12:21:20.510705","attachment_name":null},{"title":"PyCon Prague","description":"","destination":"Prague","amount_usd":1800.0,"id":3,"created_at":"2026-12-10T12:21:20.984812","attachment_name":null},{"title":"KubeCon Amsterdam","description":"","destination":"Amsterdam","amount_usd":2500.0,"id":4,"created_at":"2026-12-10T12:21:21.410507","attachment_name":null}]

@@ -1,0 +1,27 @@
+# HPA target 50% CPU (variant hpa_cpu_target). BEFORE load:
+NAME                         REFERENCE                               TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+dv-askhat-akylbek-9523-app   Deployment/dv-askhat-akylbek-9523-app   cpu: 4%/50%   2         6         2          13m
+NAME                                          READY   STATUS    RESTARTS   AGE
+dv-askhat-akylbek-9523-app-6447d98d9c-8cj9s   1/1     Running   0          13m
+dv-askhat-akylbek-9523-app-6447d98d9c-hbz8p   1/1     Running   0          13m
+12:23:55 dv-askhat-akylbek-9523-app   Deployment/dv-askhat-akylbek-9523-app   cpu: 4%/50%   2     6     2     13m
+12:24:11 dv-askhat-akylbek-9523-app   Deployment/dv-askhat-akylbek-9523-app   cpu: 5%/50%   2     6     2     14m
+12:24:27 dv-askhat-akylbek-9523-app   Deployment/dv-askhat-akylbek-9523-app   cpu: 31%/50%   2     6     2     14m
+12:24:43 dv-askhat-akylbek-9523-app   Deployment/dv-askhat-akylbek-9523-app   cpu: 247%/50%   2     6     2     14m
+12:24:59 dv-askhat-akylbek-9523-app   Deployment/dv-askhat-akylbek-9523-app   cpu: 270%/50%   2     6     6     14m
+12:25:14 dv-askhat-akylbek-9523-app   Deployment/dv-askhat-akylbek-9523-app   cpu: 257%/50%   2     6     6     15m
+12:25:30 dv-askhat-akylbek-9523-app   Deployment/dv-askhat-akylbek-9523-app   cpu: 138%/50%   2     6     6     15m
+12:25:46 dv-askhat-akylbek-9523-app   Deployment/dv-askhat-akylbek-9523-app   cpu: 96%/50%   2     6     6     15m
+12:26:02 dv-askhat-akylbek-9523-app   Deployment/dv-askhat-akylbek-9523-app   cpu: 97%/50%   2     6     6     15m
+12:26:18 dv-askhat-akylbek-9523-app   Deployment/dv-askhat-akylbek-9523-app   cpu: 97%/50%   2     6     6     16m
+# DURING load (after ~150s):
+NAME                         REFERENCE                               TARGETS        MINPODS   MAXPODS   REPLICAS   AGE
+dv-askhat-akylbek-9523-app   Deployment/dv-askhat-akylbek-9523-app   cpu: 94%/50%   2         6         6          16m
+NAME                                          READY   STATUS    RESTARTS   AGE    IP           NODE                            NOMINATED NODE   READINESS GATES
+dv-askhat-akylbek-9523-app-6447d98d9c-44jjw   1/1     Running   0          114s   10.42.0.14   dv-askhat-akylbek-9523-server   <none>           <none>
+dv-askhat-akylbek-9523-app-6447d98d9c-6gh7p   1/1     Running   0          114s   10.42.0.15   dv-askhat-akylbek-9523-server   <none>           <none>
+dv-askhat-akylbek-9523-app-6447d98d9c-8cj9s   1/1     Running   0          16m    10.42.1.11   dv-askhat-akylbek-9523-agent    <none>           <none>
+dv-askhat-akylbek-9523-app-6447d98d9c-f8w8n   1/1     Running   0          114s   10.42.1.20   dv-askhat-akylbek-9523-agent    <none>           <none>
+dv-askhat-akylbek-9523-app-6447d98d9c-hbz8p   1/1     Running   0          16m    10.42.0.10   dv-askhat-akylbek-9523-server   <none>           <none>
+dv-askhat-akylbek-9523-app-6447d98d9c-kbp6k   1/1     Running   0          114s   10.42.1.19   dv-askhat-akylbek-9523-agent    <none>           <none>
+requests ok=336 failed=0

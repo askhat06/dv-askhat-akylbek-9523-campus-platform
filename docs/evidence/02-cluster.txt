@@ -1,0 +1,32 @@
+$ kubectl get nodes -o wide
+NAME                            STATUS   ROLES           AGE   VERSION        INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                         KERNEL-VERSION         CONTAINER-RUNTIME
+dv-askhat-akylbek-9523-agent    Ready    <none>          15m   v1.34.3+k3s1   10.95.2.2     <none>        Debian GNU/Linux 12 (bookworm)   6.1.0-57-cloud-amd64   containerd://2.1.5-k3s1
+dv-askhat-akylbek-9523-server   Ready    control-plane   16m   v1.34.3+k3s1   10.95.1.2     <none>        Debian GNU/Linux 12 (bookworm)   6.1.0-57-cloud-amd64   containerd://2.1.5-k3s1
+
+$ kubectl get deploy,sts,svc,ingress,hpa,pvc,cronjob -n dv-askhat-akylbek-9523
+NAME                                                       READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/dv-askhat-akylbek-9523-app                 2/2     2            2           10m
+deployment.apps/dv-askhat-akylbek-9523-postgres-exporter   1/1     1            1           11m
+
+NAME                                                 READY   AGE
+statefulset.apps/dv-askhat-akylbek-9523-clickhouse   1/1     11m
+statefulset.apps/dv-askhat-akylbek-9523-postgres     1/1     11m
+
+NAME                                               TYPE        CLUSTER-IP     EXTERNAL-IP   PORT(S)    AGE
+service/dv-askhat-akylbek-9523-app                 ClusterIP   10.43.230.13   <none>        80/TCP     10m
+service/dv-askhat-akylbek-9523-clickhouse          ClusterIP   10.43.123.33   <none>        8123/TCP   11m
+service/dv-askhat-akylbek-9523-postgres            ClusterIP   None           <none>        5432/TCP   11m
+service/dv-askhat-akylbek-9523-postgres-exporter   ClusterIP   10.43.27.79    <none>        9187/TCP   11m
+
+NAME                                                   CLASS     HOSTS   ADDRESS               PORTS   AGE
+ingress.networking.k8s.io/dv-askhat-akylbek-9523-app   traefik   *       10.95.1.2,10.95.2.2   80      10m
+
+NAME                                                             REFERENCE                               TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+horizontalpodautoscaler.autoscaling/dv-askhat-akylbek-9523-app   Deployment/dv-askhat-akylbek-9523-app   cpu: 5%/50%   2         6         2          10m
+
+NAME                                                             STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/data-dv-askhat-akylbek-9523-clickhouse-0   Bound    pvc-c6540000-1954-4fb8-bef3-0d958fad5b54   3Gi        RWO            local-path     <unset>                 11m
+persistentvolumeclaim/data-dv-askhat-akylbek-9523-postgres-0     Bound    pvc-7bd9c976-8296-4585-8a35-d92a1b82f434   3Gi        RWO            local-path     <unset>                 11m
+
+NAME                                             SCHEDULE    TIMEZONE   SUSPEND   ACTIVE   LAST SCHEDULE   AGE
+cronjob.batch/dv-askhat-akylbek-9523-pg-backup   0 5 * * *   Etc/UTC    False     0        <none>          11m
