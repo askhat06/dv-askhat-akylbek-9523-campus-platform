@@ -1,7 +1,7 @@
 #!/bin/bash
 # Runs once, on an empty data directory (docker-entrypoint-initdb.d).
 # Least-privilege roles: admin (DDL, owns tables), app_rw (DML only), app_ro (SELECT only).
-# Passwords come from the db-secrets Secret (synced from AWS SSM Parameter Store).
+# Passwords come from the db-secrets Secret (synced from GCP Secret Manager).
 set -euo pipefail
 psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" \
   -v admin_pw="$ADMIN_PASSWORD" -v rw_pw="$APP_RW_PASSWORD" -v ro_pw="$APP_RO_PASSWORD" <<'SQL'
