@@ -33,14 +33,14 @@ spec:
           limits: {memory: 128Mi}
     grafana:
       admin:
-        existingSecret: grafana-admin      # synced from AWS SSM
+        existingSecret: grafana-admin      # synced from GCP Secret Manager
         userKey: admin-user
         passwordKey: admin-password
       sidecar:
         dashboards: {enabled: true, label: grafana_dashboard, searchNamespace: ALL}
       plugins:
         - grafana-clickhouse-datasource
-      envFromSecret: grafana-datasources   # APP_RO_PASSWORD, CH password (synced from SSM)
+      envFromSecret: grafana-datasources   # APP_RO_PASSWORD, CH password (synced from Secret Manager)
       additionalDataSources:
         - name: PostgreSQL (app_ro)
           uid: postgres-ro
