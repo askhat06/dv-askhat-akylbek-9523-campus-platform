@@ -1,0 +1,16 @@
+#!/bin/bash
+# k3s AGENT bootstrap: GCE startup script (Debian 12). Private subnet, egress via Cloud NAT.
+set -euo pipefail
+exec > >(tee -a /var/log/bootstrap.log) 2>&1
+echo "== bootstrap ${prefix} agent $(date -u)"
+systemctl is-active --quiet k3s-agent && { echo "already joined"; exit 0; }
+
+until curl -sk --max-time 5 https://${server_ip}:6443/ping >/dev/null; do
+  echo "waiting for the k3s server..."; sleep 10
+done
+K3S_TOKEN=$(gcloud secrets versions access latest --secret='${token_secret}' --project='${project_id}')
+curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION='${k3s_version}' K3S_URL="https://${server_ip}:6443" K3S_TOKEN="$K3S_TOKEN" sh -s - agent \
+  --node-name ${prefix}-agent \
+  --node-label role=db
+unset K3S_TOKEN
+echo "== bootstrap done $(date -u)"

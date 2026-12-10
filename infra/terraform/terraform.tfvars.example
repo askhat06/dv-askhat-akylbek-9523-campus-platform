@@ -1,0 +1,2 @@
+# copy to terraform.tfvars (gitignored)
+admin_cidr = "203.0.113.10/32"
