@@ -1,0 +1,21 @@
+$ gh api repos/askhat06/dv-askhat-akylbek-9523-campus-platform/rulesets/29193616
+{"bypass_actors":[],"conditions":{"ref_name":{"exclude":[],"include":["refs/heads/main"]}},"enforcement":"active","name":"Protect Main","rules":[{"type":"deletion"},{"type":"non_fast_forward"},{"required_approving_review_count":0,"type":"pull_request"},{"checks":["lint-test","secrets (gitleaks, full history)","dependencies (pip-audit)","IaC (trivy config)","build + image scan (trivy)","password policy (variant 13 chars, symbol not required)"],"type":"required_status_checks"}],"target":"branch"}
+
+$ gh pr list --state merged
+  #24  2026-12-10T14:36  docs: CHANGELOG, report, CD and blocked-PR evidence, video script
+  #22  2026-12-10T13:09  build(deps): add requests for outgoing grant notifications
+  #20  2026-12-10T13:09  fix(ops): install git on the server before the first CI deploy
+  #18  2026-12-10T12:52  docs: README, 4 ADRs, CHANGELOG, evidence; Traefik 2 replicas with PDB
+  #16  2026-12-10T12:52  ci: CD to k3s on main, release on tags with prod approval, rollback workflow
+  #14  2026-12-10T12:51  ci: run shellcheck only on existing scripts
+  #12  2026-12-10T12:51  feat(observability): kube-prometheus-stack, alerts (5xx > 1%, p95 > 700 ms), dashboard, Fluent Bit to Cloud Logging
+  #10  2026-12-10T12:50  feat(ops): backup, restore, healthcheck, deploy, secret sync and rotation scripts
+  #8  2026-12-10T12:50  feat(k8s): app Deployment/Service/Ingress/HPA 50%, PostgreSQL and ClickHouse StatefulSets, backup CronJob
+  #6  2026-12-10T12:50  feat(infra): Terraform for GCP VPC 10.95.0.0/16, k3s VMs, NAT, Artifact Registry, GCS, Secret Manager, WIF
+  #4  2026-12-10T12:49  chore: enforce LF line endings and ignore Terraform plan files
+  #2  2026-12-10T12:48  feat(app): travel grants theme and variant password policy (13 chars, no symbol)
+
+$ gh release list
+  v1.0.0	Latest	v1.0.0	2026-12-10T14:38:27Z
+  v0.2.0		v0.2.0	2026-12-10T13:29:28Z
+  v0.1.0		v0.1.0	2026-12-10T13:16:19Z
