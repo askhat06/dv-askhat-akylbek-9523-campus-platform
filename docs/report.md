@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Student | Askhat Akylbek, ⏳ student ID |
+| Student | Askhat Akylbek, S23068429 |
 | Repository | https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform |
 | Final commit / tag | `final` → ⏳ SHA |
 | Track | GCP (own project `dv-askhat-akylbek-9523`, us-central1) |
@@ -67,10 +67,10 @@ Only the k3s server has a public IP, and only ports 80/443 are open to the world
 
 ## 3. Git workflow
 
-* Branch protection: ⏳ ruleset on `main` (PR required, required status checks, no force push, no deletion). Screenshot pending.
-* PRs: ⏳ [closed PRs](https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/pulls?q=is%3Apr+is%3Aclosed): one issue and one PR per feature, conventional commit titles, squash merge.
-* Releases: ⏳ v0.1.0, v0.2.0, v1.0.0, plus [`CHANGELOG.md`](../CHANGELOG.md).
-* gitleaks on full history: the `secrets (gitleaks, full history)` job in [`ci.yml`](../.github/workflows/ci.yml) is green. A local run gives `no leaks found`. ⏳ link to run.
+* Branch protection: ruleset "Protect Main" on `refs/heads/main`, active, no bypass actors: PR required (0 approvals, solo author), force push blocked (`non_fast_forward`), deletion blocked, and 6 required status checks (lint-test, gitleaks, pip-audit, IaC, image + Trivy, password policy). ⏳ screenshot of Settings → Rules.
+* PRs: [11 merged PRs](https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/pulls?q=is%3Apr+is%3Amerged) (#2 to #22), each closing an issue, with conventional commit titles, merged through the UI after the required checks passed.
+* Releases: [https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/releases](https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/releases) v0.1.0, v0.2.0, ⏳ v1.0.0, plus [`CHANGELOG.md`](../CHANGELOG.md). Each tag is also an image tag in Artifact Registry.
+* gitleaks on full history: the `secrets (gitleaks, full history)` job in [`ci.yml`](../.github/workflows/ci.yml) is green. A local run gives `no leaks found`. Example run on main: [https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/actions/runs/48550118015](https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/actions/runs/48550118015).
 
 ## 4. Cloud & network
 
@@ -90,7 +90,7 @@ Only the k3s server has a public IP, and only ports 80/443 are open to the world
 ## 5. Docker & registry
 
 * [Dockerfile](../Dockerfile): multi-stage build on python:3.12-slim, non-root user. Image size 487 MB. Runs as `uid=10001(app) gid=10001(app)` (E/14). The root filesystem is read-only in Kubernetes.
-* Registry: Artifact Registry `us-central1-docker.pkg.dev/dv-askhat-akylbek-9523/dv-askhat-akylbek-9523/campus-app`, with immutable tags and a keep-30 cleanup policy. CI pushes `sha-<short>` on main and `vX.Y.Z` on tags. ⏳ listing after the releases.
+* Registry: Artifact Registry `us-central1-docker.pkg.dev/dv-askhat-akylbek-9523/dv-askhat-akylbek-9523/campus-app`, with immutable tags and a keep-30 cleanup policy. CI pushes the 7-character git SHA on main (for example `df9ae52`) and adds `vX.Y.Z` on tags (E/14). ⏳ listing after the releases.
 
 ## 6. Orchestration (cluster)
 
@@ -100,7 +100,7 @@ Only the k3s server has a public IP, and only ports 80/443 are open to the world
 * Probes and limits: readiness `/readyz` (checks DB and storage), liveness `/healthz`. Requests 100m/128Mi, limits 500m/384Mi. `runAsNonRoot`, `readOnlyRootFilesystem`, all capabilities dropped (E/15).
 * HPA at 50%: under `ops/load.sh` the CPU went from 4% to 270% and the deployment scaled from 2 to 6 replicas, with `requests ok=336 failed=0` (E/08).
 * Node failure drill: drained the server node under load. The first try lost 14 of 169 requests because Traefik had one replica. After the fix (2 Traefik replicas, a PDB, anti-affinity in [`traefik-config.yaml`](../k8s/platform/traefik-config.yaml)) the result was `requests ok=277 failed=0` (E/09).
-* Rolling update with zero errors and rollback: ⏳ CD run and `rollback.yml` run, with load-tool output.
+* Rolling update with zero errors: two CD deploys in a row (129a101, then df9ae52) under `ops/load.sh` with 3 clients for 420 s gave `requests ok=963 failed=0` (E/18). The Deployment uses `maxUnavailable: 0` and readiness probes. ⏳ Rollback: see section 12.
 
 ## 7. Database: roles, policy, backups
 
@@ -117,7 +117,7 @@ Only the k3s server has a public IP, and only ports 80/443 are open to the world
 * Where secrets live: GCP Secret Manager, 12 secrets named `<prefix>__<namespace>__<secret>__<key>`. Values are never printed (E/17).
 * How they reach pods: a systemd timer on the server (every 2 minutes, authenticated by the VM service account) turns them into Kubernetes Secrets. The app reads them as files (`*_FILE`). See ADR 0003.
 * Rotation: the `app_rw` password was rotated under load with [`ops/rotate-db-password.sh`](../ops/rotate-db-password.sh). Steps: new version 2, then sync, then `ALTER ROLE`, then a rolling restart. Result: `requests ok=455 failed=0`. The old version 1 now fails with `password authentication failed`, and version 2 logs in (E/12).
-* Proof nothing is in git or images: gitleaks over the full history is clean. The image contains no `.env` (see `.dockerignore`), and Trivy also scans the image for secrets. ⏳ CI run link.
+* Proof nothing is in git or images: gitleaks over the full history is clean. The image contains no `.env` (see `.dockerignore`), and Trivy also scans the image for secrets. Run: [https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/actions/runs/48550118015](https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/actions/runs/48550118015).
 
 ## 9. Security checks (CI gates)
 
@@ -129,7 +129,7 @@ Only the k3s server has a public IP, and only ports 80/443 are open to the world
 | IaC | trivy config (Terraform and k8s) | `.github/workflows/ci.yml` | yes |
 | Password policy | the built image is started with the variant policy and `/api/admin/check-password` must reject 12 chars and accept 13 without a symbol | `.github/workflows/ci.yml` | yes |
 
-* A PR blocked by a gate and its fix: ⏳
+* A PR blocked by a gate and its fix: [https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/pull/22](https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/pull/22). `requests==2.31.0` led pip-audit to report `Found 3 known vulnerabilities` (PYSEC-2026-1872, -1873, -2275), and the PR showed `mergeStateStatus=BLOCKED`. The fix upgraded to 2.34.2: all 6 checks pass and the status is `CLEAN` (E/19).
 * Accepted exceptions ([`.trivyignore.yaml`](../.trivyignore.yaml), each with a reason): GCP-0031 (the server needs a public IP, since it is the ingress); KSV-0109 (ConfigMap key names look like secrets, but values are file paths); KSV-0014 (Postgres and ClickHouse need a writable root filesystem); KSV-0118 (the default security context on DB images).
 
 ## 10. Monitoring
@@ -147,7 +147,7 @@ Only the k3s server has a public IP, and only ports 80/443 are open to the world
 ## 12. CI/CD
 
 * Workflows: [`ci.yml`](../.github/workflows/ci.yml) (PR and main gates), [`cd.yml`](../.github/workflows/cd.yml) (main: build `sha-…`, push, deploy to staging), [`release.yml`](../.github/workflows/release.yml) (tag `v*`: build `vX.Y.Z`, then a `prod` environment that needs my approval, then deploy and a GitHub Release), [`rollback.yml`](../.github/workflows/rollback.yml).
-* A PR run, a main deploy run and a tag release run with approval: ⏳ links.
+* A PR run: [https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/actions/runs/48552882593](https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/actions/runs/48552882593). A main deploy run: [https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/actions/runs/48553165943](https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/actions/runs/48553165943). A tag release run approved by askhat06 for `prod`: [https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/actions/runs/48554342103](https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/actions/runs/48554342103) (v0.1.0), after which `/info` showed `version: v0.1.0, git_sha: 896918b`.
 * Rollback: ⏳ `rollback.yml` run with a previous tag, plus `/info` before and after.
 * Cloud auth from CI: Workload Identity Federation (OIDC). The pool `dv-askhat-9523-github` only accepts tokens from the repository `askhat06/dv-askhat-akylbek-9523-campus-platform` and impersonates `dv-askhat-9523-ci@…`, which can push to the registry and SSH through IAP. No JSON keys exist.
 

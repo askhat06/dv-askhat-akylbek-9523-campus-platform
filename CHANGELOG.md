@@ -6,18 +6,17 @@ image tag in Artifact Registry.
 
 ## [1.0.0] - 2026-12-10
 ### Added
-- README with architecture diagram, deploy-from-zero, release/rollback and troubleshooting sections.
-- ADRs 0001–0004: k3s on two VMs, Fluent Bit to Cloud Logging, Secret Manager sync, pg_dump backups to GCS.
-- Report evidence in `docs/evidence/` (cluster, DB roles and policy, backup/restore, ClickHouse, network, HPA, node drill, alerts, logs).
-- Traefik runs 2 replicas with a PodDisruptionBudget so the ingress survives a node drain.
+- Evidence for CD rolling updates under load (963 requests, 0 failed), the PR blocked by pip-audit, alerts fired on
+  purpose, secret rotation, Terraform plan, registry, cluster resources, Prometheus targets.
+- Final report (`docs/report.md`), cost estimate (`docs/cost.md`) and demo video script.
 
 ## [0.2.0] - 2026-12-10
-### Added
-- CI security gates on every PR: gitleaks (full history), Trivy image scan and Trivy IaC scan (HIGH/CRITICAL fail),
-  pip-audit, password-policy job (variant: 13 chars, symbol not required), shellcheck.
-- CD on `main`: build, push the git SHA tag to Artifact Registry, deploy to k3s through IAP SSH (OS Login).
-- Release workflow on `v*` tags with the `prod` environment (required reviewer) and a rollback workflow.
-- GitHub Actions authenticates with Workload Identity Federation: no long-lived keys in GitHub.
+### Fixed
+- CD: the server image had no git, so the first deploy failed with `git: command not found`; deploy.sh and the
+  startup script now install it (#20).
+- Dependencies: requests upgraded to 2.34.2 after the pip-audit gate blocked 2.31.0 (PYSEC-2026-1872, -1873, -2275) (#22).
+### Changed
+- `main` ruleset requires all six CI checks (lint-test, gitleaks, pip-audit, IaC, image + Trivy, password policy).
 
 ## [0.1.0] - 2026-12-10
 ### Added
@@ -31,6 +30,10 @@ image tag in Artifact Registry.
 - Monitoring: kube-prometheus-stack, alert rules (5xx > 1 %, p95 > 700 ms, DB down, restarts, replicas), Grafana dashboard.
 - Logging: Fluent Bit DaemonSet shipping pod logs to Cloud Logging.
 - Ops scripts with `set -euo pipefail`: backup, restore, healthcheck, deploy, secret seed/sync/rotation, load test.
+- CI gates on every PR: gitleaks (full history), Trivy image and IaC scans, pip-audit, password policy, shellcheck.
+- CD on `main` (git SHA image tag, deploy through IAP SSH), release workflow on `v*` tags with the `prod`
+  environment (required reviewer), rollback workflow; GitHub Actions authenticates with Workload Identity Federation.
+- Traefik with 2 replicas and a PodDisruptionBudget so the ingress survives a node drain.
 
 [1.0.0]: https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/compare/v0.2.0...v1.0.0
 [0.2.0]: https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/compare/v0.1.0...v0.2.0

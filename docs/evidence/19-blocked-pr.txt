@@ -1,0 +1,13 @@
+# PR #22 blocked by the pip-audit gate (required check in the main ruleset)
+$ gh pr view 22 --json mergeStateStatus
+mergeStateStatus=BLOCKED head=060fb57
+$ failing job log (run 48552612905)
+Found 3 known vulnerabilities in 1 package
+Name     Version ID              Fix Versions
+-------- ------- --------------- ------------
+requests 2.31.0  PYSEC-2026-1873 2.32.0
+requests 2.31.0  PYSEC-2026-1872 2.32.4
+requests 2.31.0  PYSEC-2026-2275 2.33.0
+
+# Fix: requests 2.31.0 -> 2.34.2, run 48552882593: all 6 required checks pass
+mergeStateStatus=CLEAN

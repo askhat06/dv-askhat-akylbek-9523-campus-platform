@@ -1,0 +1,15 @@
+# CD on main: two rolling updates in a row (merge of PR #20 -> 129a101, merge of PR #22 -> df9ae52)
+# Client load: bash ops/load.sh http://34.170.168.123 420 3, started 13:10:24 UTC, covers both deploys
+$ curl /info (before)
+{"app":"Travel grants","owner":"Askhat Akylbek (dv-askhat-akylbek-9523)","version":"boot-0.1.0","git_sha":"local","hostname":"dv-askhat-akylbek-9523-app-85478f9f7-rlsst","db_engine":"postgresql","storage_backend":"gcs","analytics":true}
+$ gh run list --workflow cd.yml
+  success  df9ae52  https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/actions/runs/48553165943
+  success  129a101  https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/actions/runs/48553116341
+  failure  682e9b9  https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/actions/runs/48550117820
+$ CD log (run 48553165943)
+  deployment "dv-askhat-akylbek-9523-app" successfully rolled out
+  deployed image tag=df9ae52 git=df9ae52
+$ load result
+requests ok=963 failed=0
+$ curl /info (after)
+{"app":"Travel grants","owner":"Askhat Akylbek (dv-askhat-akylbek-9523)","version":"df9ae52","git_sha":"df9ae52","hostname":"dv-askhat-akylbek-9523-app-546cb648fd-bgn4v","db_engine":"postgresql","storage_backend":"gcs","analytics":true}
