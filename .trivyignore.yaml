@@ -1,0 +1,25 @@
+# Accepted IaC findings (trivy config, HIGH/CRITICAL). Each one is reviewed, with the reason.
+misconfigurations:
+  - id: GCP-0031
+    paths: ["compute.tf", "terraform/compute.tf", "infra/terraform/compute.tf"]
+    statement: >-
+      The k3s server is the single ingress node and needs one external IP for Traefik (80/443).
+      A cloud load balancer would cost money; the firewall only opens 80/443 to the world,
+      6443 to the admin IP and 22 to the IAP range. The database node (agent) has no external IP.
+  - id: KSV-0109
+    paths: ["app/configmap.yaml", "k8s/app/configmap.yaml"]
+    statement: >-
+      False positive: the ConfigMap holds only file PATHS (DB_PASSWORD_FILE, SECRET_KEY_FILE,
+      CLICKHOUSE_URL_FILE) and a DB_URL template with a ${DB_PASSWORD} placeholder. Values live in Secrets.
+  - id: KSV-0014
+    paths: ["db/postgres.yaml", "db/clickhouse.yaml", "db/backup-cronjob.yaml",
+            "k8s/db/postgres.yaml", "k8s/db/clickhouse.yaml", "k8s/db/backup-cronjob.yaml"]
+    statement: >-
+      The official postgres and clickhouse images write sockets, pid and temp files outside the
+      data volume, and the backup job installs curl/jq with apk at start. The app itself runs
+      with readOnlyRootFilesystem: true.
+  - id: KSV-0118
+    paths: ["db/backup-cronjob.yaml", "db/clickhouse.yaml", "k8s/db/backup-cronjob.yaml", "k8s/db/clickhouse.yaml"]
+    statement: >-
+      These images start as root (entrypoint drops privileges / apk install). Pods set a
+      RuntimeDefault seccomp profile and allowPrivilegeEscalation: false.
