@@ -128,7 +128,7 @@ Grafana and Prometheus are not public:
 | Health check | `ops/healthcheck.sh http://34.170.168.123` |
 | Backup now | `kubectl -n dv-askhat-akylbek-9523 create job --from=cronjob/dv-askhat-akylbek-9523-pg-backup manual-$(date +%s)` |
 | Restore latest | `kubectl create -f k8s/jobs/restore-job.yaml` |
-| Rotate DB password | on the server: `sudo bash /opt/platform/ops/rotate-db-password.sh` |
+| Rotate DB password | from your machine: `PROJECT_ID=dv-askhat-akylbek-9523 PREFIX=dv-askhat-akylbek-9523 ops/rotate-db-password.sh` |
 | Load test (HPA) | `ops/load.sh http://34.170.168.123 120 40` |
 
 ### Troubleshooting: the app is down

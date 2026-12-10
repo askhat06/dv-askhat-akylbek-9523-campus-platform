@@ -15,8 +15,9 @@ reach the pods, never appear in git, images, state committed to git or CI logs, 
   applies `kubectl create secret generic --from-file`, so values never appear in argv or logs.
 * Pods read secrets as **files** (`DB_PASSWORD_FILE`, `SECRET_KEY_FILE`, `CLICKHOUSE_URL_FILE`), or as env vars for
   the database images.
-* **Rotation:** `ops/rotate-db-password.sh` adds a new version, runs `ALTER ROLE app_rw` (checked by passwordcheck),
-  syncs, and does a zero-downtime `rollout restart`.
+* **Rotation:** an operator runs `ops/rotate-db-password.sh`. It adds a new version, waits for the node timer to sync
+  it into the Kubernetes Secret, runs `ALTER ROLE app_rw` (checked by passwordcheck), and does a zero-downtime
+  `rollout restart`. The nodes can only read secrets, so a compromised VM cannot plant a new value.
 
 ## Alternatives
 * **External Secrets Operator** — the standard choice; skipped to keep cluster memory and moving parts low. The sync
