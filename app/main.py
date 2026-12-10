@@ -26,8 +26,12 @@ HOSTNAME = socket.gethostname()
 
 
 class ItemIn(BaseModel):
+    """A travel grant application: who/what (title), where to, and how much."""
+
     title: str = Field(min_length=1, max_length=200)
     description: str = Field(default="", max_length=5000)
+    destination: str = Field(default="", max_length=200)
+    amount_usd: float = Field(default=0, ge=0, le=100000)
 
 
 class ItemOut(ItemIn):
@@ -45,6 +49,8 @@ def to_out(item: Item) -> ItemOut:
         id=item.id,
         title=item.title,
         description=item.description,
+        destination=item.destination or "",
+        amount_usd=float(item.amount_usd or 0),
         created_at=item.created_at.isoformat(),
         attachment_name=item.attachment_name,
     )
@@ -107,6 +113,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return (
             f"<!doctype html><title>{html.escape(settings.app_name)}</title>"
             f"<h1>{html.escape(settings.app_name)}</h1>"
+            "<p>Apply for a travel grant: <code>POST /api/items</code> with title, destination, amount_usd.</p>"
             f"<p>Owner: <b>{html.escape(settings.app_owner)}</b></p>"
             f"<p>Version {html.escape(settings.app_version)} · served by {html.escape(HOSTNAME)}</p>"
         )
@@ -151,7 +158,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/api/items", response_model=ItemOut, status_code=201)
     def create_item(body: ItemIn):
         with db.session() as s:
-            item = Item(title=body.title, description=body.description)
+            item = Item(
+                title=body.title,
+                description=body.description,
+                destination=body.destination,
+                amount_usd=body.amount_usd,
+            )
             s.add(item)
             s.commit()
             app.state.analytics.record("create", item.id)
@@ -173,6 +185,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         with db.session() as s:
             item = get_or_404(s, item_id)
             item.title, item.description = body.title, body.description
+            item.destination, item.amount_usd = body.destination, body.amount_usd
             s.commit()
             app.state.analytics.record("update", item.id)
             return to_out(item)
@@ -212,7 +225,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/api/admin/check-password")
     def password_policy(body: PasswordIn):
-        return check_password(body.password, settings.password_min_length)
+        return check_password(body.password, settings.password_min_length, settings.password_require_symbol)
 
     return app
 

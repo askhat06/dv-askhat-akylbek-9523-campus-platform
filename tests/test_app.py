@@ -86,3 +86,18 @@ def test_secrets_from_files(tmp_path, monkeypatch):
     assert s.secret_key == GOOD_KEY
     assert s.db_url == "postgresql+psycopg://app_rw:p%40ss%2Fword@db:5432/campus"
     assert s.db_engine == "postgresql"
+
+
+def test_travel_grant_fields(client):
+    r = client.post("/api/items", json={"title": "Conference trip", "destination": "Berlin", "amount_usd": 1200})
+    assert r.status_code == 201
+    body = r.json()
+    assert body["destination"] == "Berlin"
+    assert body["amount_usd"] == 1200
+
+
+def test_password_policy_variant():
+    # variant: min length 13, symbol not required
+    assert check_password("Short1Pass", 13, False)["ok"] is False
+    assert check_password("LongEnough1Pass", 13, False)["ok"] is True
+    assert check_password("LongEnough1Pass", 13, True)["ok"] is False
