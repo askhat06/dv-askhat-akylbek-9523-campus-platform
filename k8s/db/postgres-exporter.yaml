@@ -1,0 +1,42 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dv-askhat-akylbek-9523-postgres-exporter
+  labels: {app: dv-askhat-akylbek-9523-postgres-exporter}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: dv-askhat-akylbek-9523-postgres-exporter}
+  template:
+    metadata:
+      labels: {app: dv-askhat-akylbek-9523-postgres-exporter}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, runAsUser: 65534, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: exporter
+          image: quay.io/prometheuscommunity/postgres-exporter:v0.18.1
+          ports: [{name: metrics, containerPort: 9187}]
+          env:
+            # read-only role, as required for reporting/monitoring
+            - {name: DATA_SOURCE_URI, value: "dv-askhat-akylbek-9523-postgres:5432/campus?sslmode=disable"}
+            - {name: DATA_SOURCE_USER, value: app_ro}
+            - {name: DATA_SOURCE_PASS_FILE, value: /secrets/APP_RO_PASSWORD}
+          volumeMounts:
+            - {name: db-secrets, mountPath: /secrets, readOnly: true}
+          resources:
+            requests: {cpu: 20m, memory: 32Mi}
+            limits: {cpu: 200m, memory: 128Mi}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: ["ALL"]}}
+      volumes:
+        - name: db-secrets
+          secret: {secretName: db-secrets, items: [{key: APP_RO_PASSWORD, path: APP_RO_PASSWORD}]}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dv-askhat-akylbek-9523-postgres-exporter
+  labels: {app: dv-askhat-akylbek-9523-postgres-exporter}
+spec:
+  selector: {app: dv-askhat-akylbek-9523-postgres-exporter}
+  ports: [{name: metrics, port: 9187, targetPort: metrics}]

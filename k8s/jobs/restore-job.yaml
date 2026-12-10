@@ -1,0 +1,29 @@
+# One-off restore: kubectl -n dv-askhat-akylbek-9523 create -f k8s/jobs/restore-job.yaml
+# BACKUP_KEY=latest restores the newest dump in the bucket.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  generateName: dv-askhat-akylbek-9523-pg-restore-
+  namespace: dv-askhat-akylbek-9523
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      nodeSelector: {role: db}
+      containers:
+        - name: restore
+          image: postgres:18.1-alpine
+          command: ["/bin/sh", "-c", "apk add --no-cache -q bash curl jq && bash /ops/restore.sh latest"]
+          env:
+            - {name: PGHOST, value: dv-askhat-akylbek-9523-postgres}
+            - {name: PGDATABASE, value: campus}
+            - {name: PGUSER, value: postgres}
+            - {name: PGPASSWORD, valueFrom: {secretKeyRef: {name: db-secrets, key: POSTGRES_PASSWORD}}}
+            - {name: BACKUP_BUCKET, value: dv-askhat-akylbek-9523-backups}
+          volumeMounts:
+            - {name: ops, mountPath: /ops, readOnly: true}
+      volumes:
+        - name: ops
+          configMap: {name: dv-askhat-akylbek-9523-ops-scripts, defaultMode: 0555}

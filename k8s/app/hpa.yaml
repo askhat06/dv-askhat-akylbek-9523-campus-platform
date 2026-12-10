@@ -1,0 +1,15 @@
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: dv-askhat-akylbek-9523-app
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: dv-askhat-akylbek-9523-app}
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: {type: Utilization, averageUtilization: 50}   # variant: hpa_cpu_target=50
+  behavior:
+    scaleDown: {stabilizationWindowSeconds: 60}

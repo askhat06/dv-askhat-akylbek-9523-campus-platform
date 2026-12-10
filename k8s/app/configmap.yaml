@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dv-askhat-akylbek-9523-app-config
+data:
+  APP_NAME: "Travel grants"
+  APP_OWNER: "Askhat Akylbek (dv-askhat-akylbek-9523)"
+  LOG_LEVEL: "INFO"
+  LOG_FORMAT: "json"
+  # variant: password_min_length=13, password_require_symbol=no
+  PASSWORD_MIN_LENGTH: "13"
+  PASSWORD_REQUIRE_SYMBOL: "no"
+  STORAGE_BACKEND: "gcs"
+  BUCKET: "dv-askhat-akylbek-9523-files"
+  # app connects as app_rw; the password comes from a file (Secret)
+  DB_URL: "postgresql+psycopg://app_rw:${DB_PASSWORD}@dv-askhat-akylbek-9523-postgres:5432/campus"
+  DB_PASSWORD_FILE: "/secrets/db/APP_RW_PASSWORD"
+  SECRET_KEY_FILE: "/secrets/app/SECRET_KEY"
+  CLICKHOUSE_URL_FILE: "/secrets/app/CLICKHOUSE_URL"
