@@ -1,0 +1,365 @@
+{
+ "uid": "dv-askhat-travel-grants",
+ "title": "Travel grants \u2014 dv-askhat-akylbek-9523",
+ "tags": [
+  "dv-askhat-akylbek-9523"
+ ],
+ "timezone": "browser",
+ "schemaVersion": 39,
+ "version": 1,
+ "refresh": "10s",
+ "time": {
+  "from": "now-1h",
+  "to": "now"
+ },
+ "panels": [
+  {
+   "id": 1,
+   "type": "stat",
+   "title": "DB up (pg_up)",
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 6,
+    "h": 4
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "max(pg_up{namespace=\"dv-askhat-akylbek-9523\"})"
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "type": "stat",
+   "title": "App replicas available",
+   "gridPos": {
+    "x": 6,
+    "y": 0,
+    "w": 6,
+    "h": 4
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "kube_deployment_status_replicas_available{namespace=\"dv-askhat-akylbek-9523\",deployment=\"dv-askhat-akylbek-9523-app\"}"
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "type": "stat",
+   "title": "Grants stored (items_total)",
+   "gridPos": {
+    "x": 12,
+    "y": 0,
+    "w": 6,
+    "h": 4
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "max(items_total{namespace=\"dv-askhat-akylbek-9523\"})"
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "type": "stat",
+   "title": "5xx error rate %",
+   "gridPos": {
+    "x": 18,
+    "y": 0,
+    "w": 6,
+    "h": 4
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "100*sum(rate(http_requests_total{namespace=\"dv-askhat-akylbek-9523\",status=~\"5..\"}[5m]))/clamp_min(sum(rate(http_requests_total{namespace=\"dv-askhat-akylbek-9523\"}[5m])),0.001)"
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "type": "timeseries",
+   "title": "Rate: requests/s by route",
+   "gridPos": {
+    "x": 0,
+    "y": 4,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum by (route) (rate(http_requests_total{namespace=\"dv-askhat-akylbek-9523\",route!=\"/metrics\"}[1m]))",
+     "legendFormat": "{{route}}"
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "type": "timeseries",
+   "title": "Errors: 5xx/s (alert > 1%)",
+   "gridPos": {
+    "x": 12,
+    "y": 4,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum(rate(http_requests_total{namespace=\"dv-askhat-akylbek-9523\",status=~\"5..\"}[1m]))",
+     "legendFormat": "5xx/s"
+    },
+    {
+     "refId": "B",
+     "expr": "sum(rate(http_requests_total{namespace=\"dv-askhat-akylbek-9523\",status=~\"4..\"}[1m]))",
+     "legendFormat": "4xx/s"
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "type": "timeseries",
+   "title": "Duration: p50 / p95 (alert > 700 ms)",
+   "gridPos": {
+    "x": 0,
+    "y": 12,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "ms"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "1000*histogram_quantile(0.5,sum by (le)(rate(http_request_duration_seconds_bucket{namespace=\"dv-askhat-akylbek-9523\",route!=\"/metrics\"}[5m])))",
+     "legendFormat": "p50"
+    },
+    {
+     "refId": "B",
+     "expr": "1000*histogram_quantile(0.95,sum by (le)(rate(http_request_duration_seconds_bucket{namespace=\"dv-askhat-akylbek-9523\",route!=\"/metrics\"}[5m])))",
+     "legendFormat": "p95"
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "type": "timeseries",
+   "title": "Pods: restarts (10m) and CPU",
+   "gridPos": {
+    "x": 12,
+    "y": 12,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "increase(kube_pod_container_status_restarts_total{namespace=\"dv-askhat-akylbek-9523\"}[10m])",
+     "legendFormat": "restarts {{pod}}"
+    },
+    {
+     "refId": "B",
+     "expr": "sum by (pod)(rate(container_cpu_usage_seconds_total{namespace=\"dv-askhat-akylbek-9523\",container!=\"\"}[2m]))",
+     "legendFormat": "cpu {{pod}}"
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "type": "timeseries",
+   "title": "Node CPU %",
+   "gridPos": {
+    "x": 0,
+    "y": 20,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "100*(1-avg by (instance)(rate(node_cpu_seconds_total{mode=\"idle\"}[2m])))",
+     "legendFormat": "{{instance}}"
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "type": "timeseries",
+   "title": "Node memory used %",
+   "gridPos": {
+    "x": 12,
+    "y": 20,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "100*(1-node_memory_MemAvailable_bytes/node_memory_MemTotal_bytes)",
+     "legendFormat": "{{instance}}"
+    }
+   ]
+  },
+  {
+   "id": 11,
+   "type": "timeseries",
+   "title": "DB health: connections and commits/s",
+   "gridPos": {
+    "x": 0,
+    "y": 28,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum(pg_stat_database_numbackends{namespace=\"dv-askhat-akylbek-9523\",datname=\"campus\"})",
+     "legendFormat": "connections"
+    },
+    {
+     "refId": "B",
+     "expr": "sum(rate(pg_stat_database_xact_commit{namespace=\"dv-askhat-akylbek-9523\",datname=\"campus\"}[1m]))",
+     "legendFormat": "commits/s"
+    }
+   ]
+  },
+  {
+   "id": 12,
+   "type": "table",
+   "title": "ClickHouse: grant events per hour (analytics)",
+   "gridPos": {
+    "x": 12,
+    "y": 28,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "grafana-clickhouse-datasource",
+    "uid": "clickhouse"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "queryType": "sql",
+     "format": 1,
+     "rawSql": "SELECT toStartOfHour(ts) AS hour, action, count() AS events FROM campus.events GROUP BY hour, action ORDER BY hour DESC LIMIT 50",
+     "editorType": "sql"
+    }
+   ]
+  }
+ ]
+}

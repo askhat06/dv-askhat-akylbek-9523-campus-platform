@@ -1,0 +1,19 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: dv-askhat-akylbek-9523-app
+  namespace: dv-askhat-akylbek-9523
+spec:
+  selector:
+    matchLabels: {app: dv-askhat-akylbek-9523-app}
+  endpoints: [{port: http, path: /metrics, interval: 15s}]
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: dv-askhat-akylbek-9523-postgres-exporter
+  namespace: dv-askhat-akylbek-9523
+spec:
+  selector:
+    matchLabels: {app: dv-askhat-akylbek-9523-postgres-exporter}
+  endpoints: [{port: metrics, interval: 30s}]

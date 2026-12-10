@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - servicemonitors.yaml
+  - alerts.yaml
+configMapGenerator:
+  - name: dv-askhat-akylbek-9523-grafana-dashboard
+    namespace: monitoring
+    files:
+      - dashboards/travel-grants.json
+    options:
+      labels: {grafana_dashboard: "1"}
+generatorOptions:
+  disableNameSuffixHash: true

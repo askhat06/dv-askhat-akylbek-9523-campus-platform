@@ -1,0 +1,59 @@
+# Installed by the k3s helm-controller (no Helm CLI needed on the node).
+apiVersion: helm.cattle.io/v1
+kind: HelmChart
+metadata:
+  name: dv-askhat-akylbek-9523-monitoring
+  namespace: kube-system
+spec:
+  repo: https://prometheus-community.github.io/helm-charts
+  chart: kube-prometheus-stack
+  version: "79.12.0"
+  targetNamespace: monitoring
+  createNamespace: true
+  valuesContent: |-
+    fullnameOverride: dv-askhat-akylbek-9523-mon
+    # k3s runs these inside the k3s binary: no separate endpoints to scrape
+    kubeEtcd: {enabled: false}
+    kubeControllerManager: {enabled: false}
+    kubeScheduler: {enabled: false}
+    kubeProxy: {enabled: false}
+    prometheus:
+      prometheusSpec:
+        retention: 3d
+        serviceMonitorSelectorNilUsesHelmValues: false
+        podMonitorSelectorNilUsesHelmValues: false
+        ruleSelectorNilUsesHelmValues: false
+        resources:
+          requests: {cpu: 100m, memory: 400Mi}
+          limits: {memory: 1200Mi}
+    alertmanager:
+      alertmanagerSpec:
+        resources:
+          requests: {cpu: 10m, memory: 32Mi}
+          limits: {memory: 128Mi}
+    grafana:
+      admin:
+        existingSecret: grafana-admin      # synced from AWS SSM
+        userKey: admin-user
+        passwordKey: admin-password
+      sidecar:
+        dashboards: {enabled: true, label: grafana_dashboard, searchNamespace: ALL}
+      plugins:
+        - grafana-clickhouse-datasource
+      envFromSecret: grafana-datasources   # APP_RO_PASSWORD, CH password (synced from SSM)
+      additionalDataSources:
+        - name: PostgreSQL (app_ro)
+          uid: postgres-ro
+          type: grafana-postgresql-datasource
+          url: dv-askhat-akylbek-9523-postgres.dv-askhat-akylbek-9523.svc:5432
+          user: app_ro
+          jsonData: {database: campus, sslmode: disable, postgresVersion: 1800}
+          secureJsonData: {password: "$__env{APP_RO_PASSWORD}"}
+        - name: ClickHouse
+          uid: clickhouse
+          type: grafana-clickhouse-datasource
+          jsonData: {host: dv-askhat-akylbek-9523-clickhouse.dv-askhat-akylbek-9523.svc, port: 8123, protocol: http, username: analytics, defaultDatabase: campus}
+          secureJsonData: {password: "$__env{CLICKHOUSE_PASSWORD}"}
+      resources:
+        requests: {cpu: 50m, memory: 128Mi}
+        limits: {memory: 384Mi}
