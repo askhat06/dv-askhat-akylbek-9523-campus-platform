@@ -1,0 +1,12 @@
+$ gcloud artifacts docker images list us-central1-docker.pkg.dev/dv-askhat-akylbek-9523/dv-askhat-akylbek-9523 --include-tags
+  campus-app@sha256:180cca60d2be  tags=-  created=2026-12-10T12:07
+  campus-app@sha256:3a482d6b1d8d  tags=boot-0.1.0  created=2026-12-10T12:07
+  campus-app@sha256:f218ab10d4c0  tags=-  created=2026-12-10T12:07
+$ gcloud artifacts repositories describe (immutable tags)
+$ docker image ls (local build of the same Dockerfile)
+us-central1-docker.pkg.dev/dv-askhat-akylbek-9523/dv-askhat-akylbek-9523/campus-app:boot-0.1.0 487MB
+
+$ kubectl exec deploy/app -- id
+uid=10001(app) gid=10001(app) groups=10001(app)
+$ running image
+us-central1-docker.pkg.dev/dv-askhat-akylbek-9523/dv-askhat-akylbek-9523/campus-app:boot-0.1.0
