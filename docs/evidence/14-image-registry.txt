@@ -1,12 +1,31 @@
 $ gcloud artifacts docker images list us-central1-docker.pkg.dev/dv-askhat-akylbek-9523/dv-askhat-akylbek-9523 --include-tags
+  campus-app@sha256:f218ab10d4c0  tags=-  created=2026-12-10T12:07
   campus-app@sha256:180cca60d2be  tags=-  created=2026-12-10T12:07
   campus-app@sha256:3a482d6b1d8d  tags=boot-0.1.0  created=2026-12-10T12:07
-  campus-app@sha256:f218ab10d4c0  tags=-  created=2026-12-10T12:07
-$ gcloud artifacts repositories describe (immutable tags)
-$ docker image ls (local build of the same Dockerfile)
+  campus-app@sha256:fc0e37066f2f  tags=-  created=2026-12-10T12:53
+  campus-app@sha256:a7ed75766d7c  tags=-  created=2026-12-10T12:53
+  campus-app@sha256:9d1e6e3e4c08  tags=896918b,v0.1.0  created=2026-12-10T12:53
+  campus-app@sha256:2e175c607964  tags=-  created=2026-12-10T12:54
+  campus-app@sha256:b99be59ef2c7  tags=-  created=2026-12-10T12:54
+  campus-app@sha256:aa9862d78e94  tags=682e9b9  created=2026-12-10T12:54
+  campus-app@sha256:81e42213c465  tags=-  created=2026-12-10T13:10
+  campus-app@sha256:e38e9d8cc3f7  tags=-  created=2026-12-10T13:10
+  campus-app@sha256:97e04b9cca41  tags=129a101  created=2026-12-10T13:10
+  campus-app@sha256:77c2de488783  tags=-  created=2026-12-10T13:13
+  campus-app@sha256:66c8d5a136df  tags=-  created=2026-12-10T13:13
+  campus-app@sha256:965f18ec7452  tags=df9ae52,v0.2.0  created=2026-12-10T13:13
+  campus-app@sha256:935128f56c2a  tags=-  created=2026-12-10T14:38
+  campus-app@sha256:0c73f776de23  tags=-  created=2026-12-10T14:38
+  campus-app@sha256:b77867a24348  tags=592e4e9,v1.0.0  created=2026-12-10T14:38
+# Tags are immutable (infra/terraform/storage.tf: docker_config.immutable_tags = true): a pushed tag can never be overwritten.
+# Each tagged digest is an OCI image index; its two untagged children are the linux/amd64 image and the buildx provenance attestation (docker buildx imagetools inspect ...:v1.0.0).
+
+$ docker image ls
 us-central1-docker.pkg.dev/dv-askhat-akylbek-9523/dv-askhat-akylbek-9523/campus-app:boot-0.1.0 487MB
 
 $ kubectl exec deploy/app -- id
 uid=10001(app) gid=10001(app) groups=10001(app)
 $ running image
-us-central1-docker.pkg.dev/dv-askhat-akylbek-9523/dv-askhat-akylbek-9523/campus-app:boot-0.1.0
+us-central1-docker.pkg.dev/dv-askhat-akylbek-9523/dv-askhat-akylbek-9523/campus-app:v1.0.0
+$ curl /info
+{"app":"Travel grants","owner":"Askhat Akylbek (dv-askhat-akylbek-9523)","version":"v1.0.0","git_sha":"592e4e9","hostname":"dv-askhat-akylbek-9523-app-6cc79f5855-xrn8b","db_engine":"postgresql","storage_backend":"gcs","analytics":true}

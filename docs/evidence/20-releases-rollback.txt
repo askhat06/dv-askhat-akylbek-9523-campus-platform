@@ -11,3 +11,4 @@ $ curl /info (after)
 $ bash ops/load.sh http://34.170.168.123 600 2   (running during the approval wait and the rollback)
 requests ok=1375 failed=0
 # Faster manual alternative: kubectl -n dv-askhat-akylbek-9523 rollout undo deploy/dv-askhat-akylbek-9523-app
+v1.0.0 release run: https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/actions/runs/48570025987   -> /info version v1.0.0, git_sha 592e4e9 (back on the latest release after the rollback)
