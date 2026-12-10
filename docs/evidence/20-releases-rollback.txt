@@ -1,0 +1,13 @@
+# Releases and rollback, each deploy approved by askhat06 in the 'prod' environment
+v0.1.0 release run: https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/actions/runs/48554342103   -> /info version v0.1.0, git_sha 896918b
+v0.2.0 release run: https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/actions/runs/48556756367   -> /info version v0.2.0, git_sha df9ae52
+
+# Rollback v0.2.0 -> v0.1.0 with .github/workflows/rollback.yml (input tag=v0.1.0), approved by askhat06 (prod)
+run: https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/actions/runs/48559834706  conclusion=success  finished 13:50:27 UTC
+$ curl /info (before)
+{"app":"Travel grants","owner":"Askhat Akylbek (dv-askhat-akylbek-9523)","version":"v0.2.0","git_sha":"df9ae52","hostname":"dv-askhat-akylbek-9523-app-747d79f86b-h79pl","db_engine":"postgresql","storage_backend":"gcs","analytics":true}
+$ curl /info (after)
+{"app":"Travel grants","owner":"Askhat Akylbek (dv-askhat-akylbek-9523)","version":"v0.1.0","git_sha":"896918b","hostname":"dv-askhat-akylbek-9523-app-74d8648779-zt2gt","db_engine":"postgresql","storage_backend":"gcs","analytics":true}
+$ bash ops/load.sh http://34.170.168.123 600 2   (running during the approval wait and the rollback)
+requests ok=1375 failed=0
+# Faster manual alternative: kubectl -n dv-askhat-akylbek-9523 rollout undo deploy/dv-askhat-akylbek-9523-app

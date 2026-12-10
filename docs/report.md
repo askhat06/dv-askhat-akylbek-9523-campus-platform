@@ -100,7 +100,7 @@ Only the k3s server has a public IP, and only ports 80/443 are open to the world
 * Probes and limits: readiness `/readyz` (checks DB and storage), liveness `/healthz`. Requests 100m/128Mi, limits 500m/384Mi. `runAsNonRoot`, `readOnlyRootFilesystem`, all capabilities dropped (E/15).
 * HPA at 50%: under `ops/load.sh` the CPU went from 4% to 270% and the deployment scaled from 2 to 6 replicas, with `requests ok=336 failed=0` (E/08).
 * Node failure drill: drained the server node under load. The first try lost 14 of 169 requests because Traefik had one replica. After the fix (2 Traefik replicas, a PDB, anti-affinity in [`traefik-config.yaml`](../k8s/platform/traefik-config.yaml)) the result was `requests ok=277 failed=0` (E/09).
-* Rolling update with zero errors: two CD deploys in a row (129a101, then df9ae52) under `ops/load.sh` with 3 clients for 420 s gave `requests ok=963 failed=0` (E/18). The Deployment uses `maxUnavailable: 0` and readiness probes. ⏳ Rollback: see section 12.
+* Rolling update with zero errors: two CD deploys in a row (129a101, then df9ae52) under `ops/load.sh` with 3 clients for 420 s gave `requests ok=963 failed=0` (E/18). The Deployment uses `maxUnavailable: 0` and readiness probes. Rollback: see section 12.
 
 ## 7. Database: roles, policy, backups
 
@@ -148,7 +148,7 @@ Only the k3s server has a public IP, and only ports 80/443 are open to the world
 
 * Workflows: [`ci.yml`](../.github/workflows/ci.yml) (PR and main gates), [`cd.yml`](../.github/workflows/cd.yml) (main: build `sha-…`, push, deploy to staging), [`release.yml`](../.github/workflows/release.yml) (tag `v*`: build `vX.Y.Z`, then a `prod` environment that needs my approval, then deploy and a GitHub Release), [`rollback.yml`](../.github/workflows/rollback.yml).
 * A PR run: [https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/actions/runs/48552882593](https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/actions/runs/48552882593). A main deploy run: [https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/actions/runs/48553165943](https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/actions/runs/48553165943). A tag release run approved by askhat06 for `prod`: [https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/actions/runs/48554342103](https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/actions/runs/48554342103) (v0.1.0), after which `/info` showed `version: v0.1.0, git_sha: 896918b`.
-* Rollback: ⏳ `rollback.yml` run with a previous tag, plus `/info` before and after.
+* Rollback: [https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/actions/runs/48559834706](https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/actions/runs/48559834706), `rollback.yml` with `tag=v0.1.0`, approved for `prod`. `/info` went from `v0.2.0 / df9ae52` to `v0.1.0 / 896918b`, and the load during it gave `requests ok=1375 failed=0` (E/20). v0.2.0 release run: [https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/actions/runs/48556756367](https://github.com/askhat06/dv-askhat-akylbek-9523-campus-platform/actions/runs/48556756367).
 * Cloud auth from CI: Workload Identity Federation (OIDC). The pool `dv-askhat-9523-github` only accepts tokens from the repository `askhat06/dv-askhat-akylbek-9523-campus-platform` and impersonates `dv-askhat-9523-ci@…`, which can push to the registry and SSH through IAP. No JSON keys exist.
 
 ## 13. Infrastructure as code
