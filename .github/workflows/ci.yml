@@ -29,7 +29,7 @@ jobs:
       - run: ruff check . && ruff format --check .
       - run: pytest -q
       - name: shellcheck ops scripts
-        run: shellcheck -S warning ops/*.sh ops/node/*.sh k8s/db/init/*.sh
+        run: shopt -s nullglob; f=(ops/*.sh ops/node/*.sh k8s/db/init/*.sh); [ ${#f[@]} -eq 0 ] || shellcheck -S warning "${f[@]}"
 
   gitleaks:
     name: secrets (gitleaks, full history)
