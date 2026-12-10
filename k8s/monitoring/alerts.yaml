@@ -1,0 +1,44 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: dv-askhat-akylbek-9523-alerts
+  namespace: monitoring
+spec:
+  groups:
+    - name: dv-askhat-akylbek-9523-travel-grants
+      rules:
+        - alert: HighErrorRate
+          # variant: alert_error_rate_pct = 1
+          expr: |
+            100 * sum(rate(http_requests_total{namespace="dv-askhat-akylbek-9523",status=~"5.."}[5m]))
+              / clamp_min(sum(rate(http_requests_total{namespace="dv-askhat-akylbek-9523"}[5m])), 0.001) > 1
+          for: 2m
+          labels: {severity: critical}
+          annotations:
+            summary: "5xx error rate is {{ $value | printf \"%.2f\" }}% (> 1%)"
+        - alert: HighLatencyP95
+          # variant: alert_p95_ms = 700
+          expr: |
+            1000 * histogram_quantile(0.95,
+              sum by (le) (rate(http_request_duration_seconds_bucket{namespace="dv-askhat-akylbek-9523",route!="/metrics"}[5m]))) > 700
+          for: 2m
+          labels: {severity: warning}
+          annotations:
+            summary: "p95 latency is {{ $value | printf \"%.0f\" }} ms (> 700 ms)"
+        - alert: PostgresDown
+          expr: max(pg_up{namespace="dv-askhat-akylbek-9523"}) < 1 or absent(pg_up{namespace="dv-askhat-akylbek-9523"})
+          for: 1m
+          labels: {severity: critical}
+          annotations:
+            summary: "PostgreSQL is down (postgres-exporter pg_up=0)"
+        - alert: AppPodRestarting
+          expr: increase(kube_pod_container_status_restarts_total{namespace="dv-askhat-akylbek-9523"}[10m]) > 2
+          labels: {severity: warning}
+          annotations:
+            summary: "{{ $labels.pod }} restarted more than 2 times in 10 minutes"
+        - alert: AppNotEnoughReplicas
+          expr: kube_deployment_status_replicas_available{namespace="dv-askhat-akylbek-9523",deployment="dv-askhat-akylbek-9523-app"} < 2
+          for: 2m
+          labels: {severity: warning}
+          annotations:
+            summary: "fewer than 2 app replicas available"
