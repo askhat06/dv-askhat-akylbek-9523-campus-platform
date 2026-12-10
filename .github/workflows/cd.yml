@@ -1,0 +1,57 @@
+# CD on merge to main: build -> push (git SHA tag) -> deploy to the k3s cluster.
+# Cloud auth: Workload Identity Federation (short-lived OIDC token), no keys in GitHub.
+name: cd
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["docs/**", "**.md"]
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-main
+  cancel-in-progress: false
+
+env:
+  REGISTRY: us-central1-docker.pkg.dev/dv-askhat-akylbek-9523/dv-askhat-akylbek-9523
+
+jobs:
+  build-push:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: tag
+        run: echo "tag=$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SA }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - run: gcloud auth configure-docker us-central1-docker.pkg.dev --quiet
+      - name: build and push (SHA tag, never latest)
+        run: |
+          img="$REGISTRY/campus-app:${{ steps.tag.outputs.tag }}"
+          if gcloud artifacts docker images describe "$img" >/dev/null 2>&1; then
+            echo "already pushed: $img"; exit 0
+          fi
+          docker build -t "$img" .
+          docker push "$img"
+
+  deploy:
+    needs: build-push
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SA }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: deploy via IAP SSH (OS Login) to the k3s server
+        run: bash ops/ci-deploy.sh "${{ needs.build-push.outputs.tag }}" "${{ github.sha }}"

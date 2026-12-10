@@ -1,0 +1,52 @@
+# Release on tag v*: push the semver tag to the registry (same image as the SHA),
+# then deploy to "prod" behind a GitHub Environment with a required reviewer.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+  id-token: write
+
+env:
+  REGISTRY: us-central1-docker.pkg.dev/dv-askhat-akylbek-9523/dv-askhat-akylbek-9523
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SA }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - run: gcloud auth configure-docker us-central1-docker.pkg.dev --quiet
+      - name: tag the image with the semver tag
+        run: |
+          sha=$(git rev-parse --short=7 HEAD)
+          src="$REGISTRY/campus-app:$sha"; dst="$REGISTRY/campus-app:${GITHUB_REF_NAME}"
+          if gcloud artifacts docker images describe "$src" >/dev/null 2>&1; then
+            gcloud artifacts docker tags add "$src" "$dst"
+          else
+            docker build -t "$src" -t "$dst" . && docker push "$src" && docker push "$dst"
+          fi
+      - name: GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --generate-notes --verify-tag
+
+  deploy-prod:
+    needs: publish
+    runs-on: ubuntu-latest
+    environment: prod # required reviewer configured in Settings -> Environments
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SA }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - run: bash ops/ci-deploy.sh "${GITHUB_REF_NAME}" "${GITHUB_REF_NAME}"
