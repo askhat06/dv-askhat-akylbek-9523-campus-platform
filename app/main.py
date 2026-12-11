@@ -1,4 +1,4 @@
-"""campus-app HTTP API (FastAPI)."""
+"""campus-app HTTP API (FastAPI). Minimal change for Ci/Cd demo run"""
 
 import html
 import logging
